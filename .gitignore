@@ -8,3 +8,4 @@ server.log
 app.log
 chroma/
 __pycache__/
+rag-backend/
