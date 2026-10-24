@@ -1,0 +1,10 @@
+.dart_tool/
+build/
+.venv/
+*.iml
+android/.gradle/
+android/local.properties
+server.log
+app.log
+chroma/
+__pycache__/

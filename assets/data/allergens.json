@@ -1,0 +1,94 @@
+{
+  "allergen_types": [
+    {
+      "id": "kontak",
+      "name": "Alergi Kontak",
+      "description": "Reaksi kulit akibat sentuhan langsung dengan zat tertentu. Muncul di area yang bersentuhan dengan pemicu, biasanya 24-72 jam setelah paparan.",
+      "common_triggers": ["nikel (logam)", "lateks", "parfum", "deterjen", "logam", "kosmetik", "pewarna tekstil", "semen"],
+      "symptoms_detail": "Ruam merah, gatal, kulit kering/pecah-pecah, lepuh kecil, kadang bengkak di area kontak.",
+      "mitigation": [
+        "Identifikasi dan hindari pemicu (tes tambal kulit / patch test ke dokter kulit)",
+        "Gunakan sarung tangan saat cuci / bersih-bersih",
+        "Pilih produk tanpa pewangi & hypoallergenic",
+        "Pelumas kulit (moisturizer) rutin untuk memperkuat barrier kulit"
+      ],
+      "see_doctor_when": "Ruam menyebar luas, muncul lepuh bernanah, demam, atau tidak membaik dalam 2 minggu.",
+      "educational": "Alergi kontak termasuk dermatitis kontak alergik (DCA) — reaksi tipe lambat (delayed type IV). Berbeda dengan alergi makanan yang reaksinya cepat, gejala DCA muncul 1-3 hari setelah paparan."
+    },
+    {
+      "id": "makanan",
+      "name": "Alergi Makanan",
+      "description": "Reaksi sistem imun terhadap protein makanan tertentu. Reaksi bisa cepat (menit-jam) dan bervariasi dari ringan sampai anafilaksis.",
+      "common_triggers": ["seafood (udang, kepiting, ikan)", "telur", "susu sapi", "kacang tanah", "kacang pohon (almond, mete)", "gandum", "kedelai", "seledri", "mustard", "bijan", "sulfit", "lupin", "molluska"],
+      "symptoms_detail": "Gatal/bibir bengkak, biduran (urtikaria), mual-muntah, diare, sesak napas, pada kasus berat anafilaksis.",
+      "mitigation": [
+        "Hindari makanan pemicu — baca label kemasan (wajib sesuai BPOM: 14 alergen wajib dicantumkan)",
+        "Hati-hati cross-contamination saat memasak",
+        "Bawa auto-injector epinefrin bila pernah anafilaksis (resep dokter)",
+        "Dampingi anak dengan alergi makanan saat makan di luar"
+      ],
+      "see_doctor_when": "Kesulitan bernapas, bengkak tenggorokan, pusing/berdebar (tanda anafilaksis) → SEGERA IGD. Gejala berulang setiap makan makanan tertentu → tes alergi.",
+      "educational": "BPOM mewajibkan 14 alergen dicantumkan di label: gluten, krustasea, telur, ikan, kacang tanah, kedelai, susu, kacang pohon, seledri, mustard, bijan, sulfit, lupin, molluska."
+    },
+    {
+      "id": "debu",
+      "name": "Alergi Debu (Rinitis Alergik)",
+      "description": "Reaksi terhadap tungau debu rumah (Dermatophagoides) — sebenarnya alergi terhadap protein dalam kotoran tungau, bukan debunya sendiri.",
+      "common_triggers": ["tungau debu", "bulu hewan (epitel kucing/anjing)", "kecoak", "jamur", "pollen"],
+      "symptoms_detail": "Bersin beruntun pagi hari, hidung tersumbat/berair bening, mata gatal-berair, kadang batuk/asma.",
+      "mitigation": [
+        "Cuci sprei/sarung bantal minimal 1 minggu sekali dengan air ≥60°C",
+        "Gunakan cover anti-tungau untuk kasur & bantal",
+        "Kurangi karpet, boneka, gorden tebal di kamar tidur",
+        "Vacuum cleaner dengan filter HEPA",
+        "Jaga kelembapan ruangan < 50%"
+      ],
+      "see_doctor_when": "Gejala ganggu tidur harian, batuk/sesak berkepanjangan (dugaan asma), atau obat bebas tidak mempan lagi.",
+      "educational": "Alergi debu adalah alergi respiratorik paling umum di daerah tropis seperti Indonesia karena tungau tumbuh subur di kelembapan tinggi."
+    },
+    {
+      "id": "obat",
+      "name": "Alergi Obat",
+      "description": "Reaksi imun terhadap obat tertentu. Bisa berupa reaksi kulit ringan sampai reaksi berat (SJS/TEN, anafilaksis).",
+      "common_triggers": ["penisilin & derivatnya", "sefalosporin", "aspirin/NSAID", "sulfonamida", "antikonvulsan", "obat anestesi"],
+      "symptoms_detail": "Biduran, ruam makulopapular, gatal — atau berat: kulit mengelupas lebar (SJS/TEN), bengkak wajah-tenggorokan, syok.",
+      "mitigation": [
+        "Catat nama obat yang menimbulkan reaksi & informasikan selalu ke dokter/petugas kesehatan",
+        "Jangan beli antibiotik bebas tanpa resep",
+        "Punya kartu alergi obat (drug allergy card)",
+        "Tes alergi obat (skin test) sebelum mendapat obat tertentu bila perlu"
+      ],
+      "see_doctor_when": "SETELAH mengonsumsi obat, muncul bengkak wajah, kesulitan napas, kulit terasa terbakar lalu mengelupas → SEGERA IGD. Gejala kulit ringan tetap wajib lapor dokter pemberi resep.",
+      "educational": "Yang sering disebut 'alergi obat' tidak selalu alergi sejati — bisa juga intoleransi atau efek samping. Diagnosis ditegakkan lewat riwayat + tes alergi yang relevan."
+    }
+  ],
+  "symptoms": [
+    {"id": "ruam", "label": "Ruam kulit"},
+    {"id": "gatal", "label": "Gatal"},
+    {"id": "bersin", "label": "Bersin"},
+    {"id": "hidung_tersumbat", "label": "Hidung tersumbat"},
+    {"id": "mata_berair", "label": "Mata berair / gatal"},
+    {"id": "sesak", "label": "Sesak napas"},
+    {"id": "sakit_perut", "label": "Sakit perut"},
+    {"id": "mual", "label": "Mual / muntah"},
+    {"id": "bengkak", "label": "Pembengkakan"},
+    {"id": "pusing", "label": "Pusing / lemas"}
+  ],
+  "bpom_14_allergens": [
+    {"id": "gluten", "label": "Biji-bijian mengandung gluten (gandum, barley, rye, oat, spelt)", "synonyms": ["gandum", "wheat", "barley", "rye", "oat", "tepung terigu", "gluten", "spelt", "emmer"]},
+    {"id": "krustasea", "label": "Krustasea (udang, lobster, kepiting, krill)", "synonyms": ["udang", "shrimp", "kepiting", "crab", "lobster", "krustasea", "crustacean", "krill", "vannamei", "windu"]},
+    {"id": "telur", "label": "Telur", "synonyms": ["telur", "egg", "ovalbumin", "albumin", "lisozim", "lysozyme", "mayonnaise", "mayones", "meringue"]},
+    {"id": "ikan", "label": "Ikan", "synonyms": ["ikan", "fish", "tuna", "salmon", "makarel", "teri", "nila", "lele", "patin", "kakap"]},
+    {"id": "kacang_tanah", "label": "Kacang tanah", "synonyms": ["kacang tanah", "peanut", "arachis", "groundnut", "butter kacang", "petis", "sate"]},
+    {"id": "kedelai", "label": "Kedelai", "synonyms": ["kedelai", "soy", "soya", "soybean", "tahu", "tempe", "kecap", "lecithin kedelai", "soy lecithin", "edamame"]},
+    {"id": "susu", "label": "Susu (termasuk laktosa, casein)", "synonyms": ["susu", "milk", "laktosa", "lactose", "casein", "kasein", "whey", "butter", "mentega", "keju", "cheese", "skim", "yogurt"]},
+    {"id": "kacang_pohon", "label": "Kacang pohon (almond, mete, walnut)", "synonyms": ["almond", "mete", "walnut", "kemiri", "pistachio", "hazelnut", "pecan", "macadamia", "kacang pohon", "tree nut"]},
+    {"id": "seledri", "label": "Seledri", "synonyms": ["seledri", "celery", "daun seledri"]},
+    {"id": "mustard", "label": "Mustard / sawi", "synonyms": ["mustard", "sawi", "biji mustard"]},
+    {"id": "bijan", "label": "Bijan / wijen", "synonyms": ["bijan", "wijen", "sesame", "tahini"]},
+    {"id": "sulfit", "label": "Sulfit & sulfit (>10 mg/kg)", "synonyms": ["sulfit", "sulfite", "sulfur dioxide", "sulphur", "metabisulfit", "E220", "E221", "E222", "E223", "E224"]},
+    {"id": "lupin", "label": "Lupin", "synonyms": ["lupin", "lupine", "tepung lupin"]},
+    {"id": "molluska", "label": "Molluska (kerang, tiram, siput, cumi)", "synonyms": ["kerang", "tiram", "cumi", "sotong", "siput", "oyster", "mussel", "clam", "scallop", "molluska", "mollusk"]}
+  ],
+  "disclaimer": "Hasil identifikasi ini BUKAN diagnosis medis. Selalu konsultasikan dengan dokter untuk diagnosis akurat."
+}
