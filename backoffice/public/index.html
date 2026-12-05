@@ -387,8 +387,41 @@
       gap: 16px;
     }
 
+    /* Sticky Header Rail + Progressive Behind-Header Blur */
+    .topbar-rail {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      padding: 16px 0 14px;
+      margin: -16px 0 -14px;
+      pointer-events: none;
+    }
+    .topbar-rail::before {
+      content: '';
+      position: absolute;
+      inset: 0 -16px -8px -16px;
+      background: linear-gradient(
+        to bottom,
+        rgba(246, 244, 251, 0.72) 0%,
+        rgba(246, 244, 251, 0.40) 58%,
+        rgba(246, 244, 251, 0) 100%
+      );
+      backdrop-filter: blur(11px) saturate(140%);
+      -webkit-backdrop-filter: blur(11px) saturate(140%);
+      -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%);
+      mask-image: linear-gradient(to bottom, #000 0%, #000 62%, transparent 100%);
+      opacity: 0;
+      transition: opacity 0.22s ease;
+      pointer-events: none;
+      z-index: -1;
+    }
+    .topbar-rail.scrolled::before {
+      opacity: 1;
+    }
+
     /* Floating Glass Topbar */
     .topbar {
+      pointer-events: auto;
       padding: 10px 18px;
       border-radius: 20px;
       background: var(--glass);
@@ -400,9 +433,14 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      position: sticky;
-      top: 16px;
-      z-index: 20;
+      transition: background 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+    }
+    .topbar-rail.scrolled .topbar {
+      background: rgba(255, 255, 255, 0.64);
+      backdrop-filter: blur(26px) saturate(180%);
+      -webkit-backdrop-filter: blur(26px) saturate(180%);
+      border-color: rgba(255, 255, 255, 0.96);
+      box-shadow: 0 12px 32px -12px rgba(23, 19, 36, 0.14), var(--shadow-inner);
     }
     .topbar-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
     .page-heading h1 {
@@ -1028,6 +1066,8 @@
         transition: transform 0.22s ease;
       }
       .sidebar.open { transform: translateX(0); }
+      .topbar-rail { position: static; padding: 0; margin: 0; }
+      .topbar-rail::before { display: none; }
       .topbar { position: static; flex-wrap: wrap; padding: 12px 14px; }
       .topbar-left, .topbar-actions { width: 100%; }
       .topbar-actions .btn { flex: 1 1 auto; justify-content: center; }
@@ -1078,30 +1118,32 @@
   </aside>
 
   <div class="workspace">
-    <header class="topbar">
-      <div class="topbar-left">
-        <button class="menu-btn" aria-label="Buka menu" onclick="toggleSidebar(true)">
-          <svg class="ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
-        </button>
-        <div class="page-heading">
-          <h1 id="activeTitle">Dashboard Ringkasan</h1>
+    <div id="topbarRail" class="topbar-rail">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-btn" aria-label="Buka menu" onclick="toggleSidebar(true)">
+            <svg class="ico" viewBox="0 0 24 24"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+          </button>
+          <div class="page-heading">
+            <h1 id="activeTitle">Dashboard Ringkasan</h1>
+          </div>
         </div>
-      </div>
-      <div class="topbar-actions">
-        <a id="sheetLink" class="btn" href="#" target="_blank" rel="noopener">
-          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-          <span>Google Sheets</span>
-        </a>
-        <button id="topSyncBtn" class="btn btn-primary" onclick="syncSheets(true)">
-          <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-          <span>Sync Live</span>
-        </button>
-        <button class="btn btn-soft" onclick="exportFlutter()">
-          <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span>Export JSON</span>
-        </button>
-      </div>
-    </header>
+        <div class="topbar-actions">
+          <a id="sheetLink" class="btn" href="#" target="_blank" rel="noopener">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+            <span>Google Sheets</span>
+          </a>
+          <button id="topSyncBtn" class="btn btn-primary" onclick="syncSheets(true)">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+            <span>Sync Live</span>
+          </button>
+          <button class="btn btn-soft" onclick="exportFlutter()">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>Export JSON</span>
+          </button>
+        </div>
+      </header>
+    </div>
 
     <main class="content">
       <!-- DASHBOARD VIEW -->
@@ -1389,6 +1431,14 @@
     document.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') closeLogoModal();
     });
+
+    (function bindHeaderScrollFrost() {
+      const rail = document.getElementById('topbarRail');
+      if (!rail) return;
+      const onScroll = () => rail.classList.toggle('scrolled', window.scrollY > 8);
+      window.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+    })();
 
     function toggleRulerSidebar(forceState) {
       const sb = document.getElementById('sidebar');
