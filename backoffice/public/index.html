@@ -2133,6 +2133,52 @@
       if (def && modelEl && (!modelEl.value.trim() || Object.values(PROVIDER_DEFAULTS).some(d => d.model === modelEl.value.trim()))) {
         modelEl.value = def.model;
       }
+      const resEl = document.getElementById('apiTestResult');
+      if (resEl) resEl.textContent = '';
+    }
+
+    async function testApiKey() {
+      const btn = document.getElementById('testApiBtn');
+      const resEl = document.getElementById('apiTestResult');
+      const prov = document.getElementById('f_api_provider')?.value || 'gemini';
+      const model = document.getElementById('f_api_model')?.value.trim() || '';
+      const key = document.getElementById('f_api_key')?.value.trim() || '';
+      const def = PROVIDER_DEFAULTS[prov] || { base_url: '' };
+      if (!key) {
+        resEl.style.color = 'var(--rose)';
+        resEl.textContent = '● Isi API Key terlebih dahulu.';
+        return;
+      }
+      btn.disabled = true;
+      resEl.style.color = 'var(--muted)';
+      resEl.textContent = '↻ Menguji koneksi API...';
+      try {
+        const resp = await fetch('/api/test-key', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            provider: prov,
+            model,
+            base_url: def.base_url,
+            api_key: key,
+          }),
+        });
+        const data = await resp.json();
+        if (data.ok) {
+          resEl.style.color = 'var(--emerald)';
+          resEl.textContent = `● ${data.message}`;
+          logActivity('system', `Test API sukses (${prov})`, data.message);
+        } else {
+          resEl.style.color = 'var(--rose)';
+          resEl.textContent = `● ${data.message || 'API tidak aktif'}`;
+          logActivity('system', `Test API gagal (${prov})`, data.message || 'Invalid key');
+        }
+      } catch (e) {
+        resEl.style.color = 'var(--rose)';
+        resEl.textContent = `● Error: ${e.message}`;
+      } finally {
+        btn.disabled = false;
+      }
     }
 
     function openModal(idx) {
@@ -2165,7 +2211,14 @@
           </div>
           <div class="field">
             <label>api_key</label>
-            <input type="password" id="f_api_key" placeholder="Tempel API Key di sini..." value="${escapeHtml(key).replace(/"/g, '&quot;')}" />
+            <div style="display:flex;gap:8px;align-items:center;">
+              <input type="password" id="f_api_key" placeholder="Tempel API Key di sini..." value="${escapeHtml(key).replace(/"/g, '&quot;')}" style="flex:1;" />
+              <button type="button" id="testApiBtn" class="btn" onclick="testApiKey()" style="flex-shrink:0;white-space:nowrap;">
+                <svg class="ico ico-sm" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                <span>Test API</span>
+              </button>
+            </div>
+            <div id="apiTestResult" style="font-size:11.5px;margin-top:4px;color:var(--muted);"></div>
           </div>
         `;
         document.getElementById('modalBackdrop').classList.add('open');
