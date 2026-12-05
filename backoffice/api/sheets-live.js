@@ -71,6 +71,25 @@ function parseCsvRows(text) {
 }
 
 async function fetchLiveApiKeysFromRepo() {
+  const ghToken = String(process.env.GITHUB_TOKEN || '').trim();
+  if (ghToken) {
+    const apiUrl = 'https://api.github.com/repos/FikriBintangx/alergen_ver2/contents/backoffice/public/api_keys.json';
+    const resp = await fetch(apiUrl, {
+      cache: 'no-store',
+      headers: {
+        Authorization: `Bearer ${ghToken}`,
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'AlergiQ-Backoffice',
+      },
+    });
+    if (resp.ok) {
+      const meta = await resp.json();
+      if (meta && meta.content) {
+        const data = JSON.parse(Buffer.from(meta.content, 'base64').toString('utf8'));
+        if (data && Array.isArray(data.headers) && Array.isArray(data.rows)) return data;
+      }
+    }
+  }
   const url = `https://raw.githubusercontent.com/FikriBintangx/alergen_ver2/main/backoffice/public/api_keys.json?_cb=${Date.now()}`;
   const resp = await fetch(url, { cache: 'no-store' });
   if (!resp.ok) return null;
