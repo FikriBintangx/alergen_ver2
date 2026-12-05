@@ -2116,10 +2116,61 @@
       window.addEventListener('resize', updateTableScrollState, { passive: true });
     })();
 
+    const PROVIDER_DEFAULTS = {
+      gemini: { model: 'gemini-2.5-flash', base_url: 'https://generativelanguage.googleapis.com/v1beta', label: 'Gemini' },
+      openai: { model: 'gpt-4o-mini', base_url: 'https://api.openai.com/v1', label: 'OpenAI' },
+      anthropic: { model: 'claude-sonnet-4-20250514', base_url: 'https://api.anthropic.com/v1', label: 'Anthropic' },
+      openrouter: { model: 'anthropic/claude-3.5-sonnet', base_url: 'https://openrouter.ai/api/v1', label: 'OpenRouter' },
+      groq: { model: 'llama-3.3-70b-versatile', base_url: 'https://api.groq.com/openai/v1', label: 'Groq' },
+      deepseek: { model: 'deepseek-chat', base_url: 'https://api.deepseek.com/v1', label: 'DeepSeek' },
+      openai_compatible: { model: '', base_url: '', label: 'Custom' },
+    };
+
+    function onApiProviderChange() {
+      const prov = document.getElementById('f_api_provider')?.value || 'gemini';
+      const def = PROVIDER_DEFAULTS[prov];
+      const modelEl = document.getElementById('f_api_model');
+      if (def && modelEl && (!modelEl.value.trim() || Object.values(PROVIDER_DEFAULTS).some(d => d.model === modelEl.value.trim()))) {
+        modelEl.value = def.model;
+      }
+    }
+
     function openModal(idx) {
       editingIdx = idx;
       document.getElementById('modalTitle').textContent = idx === -1 ? `Tambah Data — ${activeTab}` : `Edit Baris #${idx + 2}`;
       const row = idx === -1 ? currentData.headers.map(() => '') : currentData.rows[idx];
+      if (activeTab === '8_API_Keys') {
+        const prov = (row[2] || 'gemini').toLowerCase();
+        const model = row[3] || (PROVIDER_DEFAULTS[prov]?.model ?? '');
+        const key = row[5] || '';
+        const status = row[6] || 'Active';
+        document.getElementById('modalFields').innerHTML = `
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div class="field">
+              <label>provider</label>
+              <select id="f_api_provider" onchange="onApiProviderChange()" style="width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--hairline);background:#fff;color:var(--text-strong);font-family:inherit;font-size:13px;outline:none;">
+                ${Object.keys(PROVIDER_DEFAULTS).map(p => `<option value="${p}" ${p === prov ? 'selected' : ''}>${p}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label>status</label>
+              <select id="f_api_status" style="width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--hairline);background:#fff;color:var(--text-strong);font-family:inherit;font-size:13px;outline:none;">
+                ${['Active', 'Standby', 'Disabled'].map(s => `<option value="${s}" ${s.toLowerCase() === status.toLowerCase() ? 'selected' : ''}>${s}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="field">
+            <label>model</label>
+            <input type="text" id="f_api_model" placeholder="gemini-2.5-flash / gpt-4o-mini / claude-sonnet-4-20250514" value="${escapeHtml(model).replace(/"/g, '&quot;')}" />
+          </div>
+          <div class="field">
+            <label>api_key</label>
+            <input type="password" id="f_api_key" placeholder="Tempel API Key di sini..." value="${escapeHtml(key).replace(/"/g, '&quot;')}" />
+          </div>
+        `;
+        document.getElementById('modalBackdrop').classList.add('open');
+        return;
+      }
       document.getElementById('modalFields').innerHTML = currentData.headers.map((h, i) => `
         <div class="field">
           <label>${escapeHtml(h)}</label>
@@ -2143,7 +2194,24 @@
       const btn = document.getElementById('saveBtn');
       btn.disabled = true;
       btn.textContent = 'Menyimpan...';
-      const row = currentData.headers.map((_, i) => document.getElementById(`f_${i}`).value);
+      let row;
+      if (activeTab === '8_API_Keys') {
+        const existing = editingIdx === -1 ? [] : (currentData.rows[editingIdx] || []);
+        const prov = document.getElementById('f_api_provider').value;
+        const model = document.getElementById('f_api_model').value.trim();
+        const key = document.getElementById('f_api_key').value.trim();
+        const status = document.getElementById('f_api_status').value;
+        const def = PROVIDER_DEFAULTS[prov] || { base_url: '', label: prov };
+        const nextNum = (currentData.rows?.length || 0) + 1;
+        const id = existing[0] || `K${String(nextNum).padStart(2, '0')}`;
+        const nama = existing[1] || `${def.label} ${model || 'Chat'}`;
+        const baseUrl = existing[4] || def.base_url;
+        const priority = existing[7] || String(nextNum);
+        const catatan = existing[8] || '';
+        row = [id, nama, prov, model, baseUrl, key, status, priority, catatan];
+      } else {
+        row = currentData.headers.map((_, i) => document.getElementById(`f_${i}`).value);
+      }
       try {
         const url = editingIdx === -1
           ? `/api/sheets/${encodeURIComponent(activeTab)}/row`
