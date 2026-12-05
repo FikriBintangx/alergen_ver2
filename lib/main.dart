@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
@@ -176,25 +177,33 @@ class _MainNavState extends State<MainNav> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Container(
-                    height: 58,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    decoration: BoxDecoration(
-                      color: AppTheme.surface.withOpacity(0.97),
-                      borderRadius: BorderRadius.circular(999),
-                      border: Border.all(
-                        color: AppTheme.borderSubtle,
-                        width: 1,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppTheme.floatingShadow,
-                          blurRadius: 24,
-                          offset: const Offset(0, 10),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(999),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                      child: Container(
+                        height: 58,
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                        decoration: BoxDecoration(
+                          color: (AppTheme.isDark
+                                  ? Colors.black.withOpacity(0.24)
+                                  : Colors.white.withOpacity(0.20)),
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: AppTheme.isDark
+                                ? Colors.white.withOpacity(0.18)
+                                : Colors.white.withOpacity(0.55),
+                            width: 1,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.08),
+                              blurRadius: 24,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    child: Row(
+                        child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: List.generate(navItems.length, (i) {
                         final item = navItems[i];
@@ -234,6 +243,8 @@ class _MainNavState extends State<MainNav> {
                       }),
                     ),
                   ),
+                ),
+              ),
                   const SizedBox(width: 10),
                   Semantics(
                     button: true,

@@ -22,13 +22,23 @@ class RagService {
 
   bool get isConfigured => _baseUrl.isNotEmpty;
 
+  static String _cleanSymbols(String raw) {
+    return raw
+        .replaceAll(RegExp(r'\*\*|\*|`'), '')
+        .replaceAll(RegExp(r'^#{1,6}\s*', multiLine: true), '')
+        .replaceAll(RegExp(r'^[-_]{3,}\s*$', multiLine: true), '')
+        .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+        .trim();
+  }
+
   Future<RagAnswer> ask(String question, {String? context}) async {
     // 1. Coba panggil AI via Vercel /api/chat (cepat ~1-2s, bebas timeout emulator)
     try {
       final kb = await OfflineRagEngine.ask(question);
       final systemPrompt =
           'Kamu adalah asisten medis edukatif AlergiQ untuk alergi kulit, makanan (14 alergen wajib BPOM), dan bahan skincare INCI. '
-          'Jawab singkat, jelas, terstruktur dalam Bahasa Indonesia, dan utamakan keamanan pasien (arahkan ke IGD bila ada red flags).\n\n'
+          'Jawab singkat, jelas, terstruktur dalam Bahasa Indonesia, dan utamakan keamanan pasien (arahkan ke IGD bila ada red flags). '
+          'ATURAN FORMAT MUTLAK: DILARANG menggunakan simbol Markdown apa pun seperti **, *, #, ---, atau backtick. Gunakan teks polos yang rapi dengan poin bulat (•) bila perlu.\n\n'
           'Referensi Dataset AlergiQ:\n${kb.answer}';
       final userPrompt = context != null && context.trim().isNotEmpty
           ? 'Konteks tambahan: $context\n\nPertanyaan: $question'
@@ -47,7 +57,7 @@ class RagService {
         if (data['ok'] == true &&
             (data['answer'] ?? '').toString().trim().isNotEmpty) {
           return RagAnswer(
-            answer: data['answer'].toString().trim(),
+            answer: _cleanSymbols(data['answer'].toString()),
             sources: kb.sources,
             offline: false,
             engine: 'ai',
