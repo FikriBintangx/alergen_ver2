@@ -1226,7 +1226,7 @@
         <div class="ruler-ticks" aria-hidden="true"><span></span><span></span><span></span></div>
       </button>
 
-      <div class="nav-section">Dataset Sheets (7)</div>
+      <div class="nav-section">Dataset Sheets (8)</div>
       <div id="tabList"></div>
     </nav>
 
@@ -1518,6 +1518,7 @@
       '5_Rules_Forward_Chaining': '<svg class="ico" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>',
       '6_Red_Flags_Darurat': '<svg class="ico" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>',
       '7_Visual_Patterns': '<svg class="ico" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
+      '8_API_Keys': '<svg class="ico" viewBox="0 0 24 24"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>',
     };
 
     let meta = null;
@@ -1859,6 +1860,12 @@
           ${r.map((c, ci) => {
             if (ci === 0) return `<td class="sticky-col-0"><span class="id-pill">${escapeHtml(c)}</span></td>`;
             if (ci === 1) return `<td class="sticky-col-1">${escapeHtml(c)}</td>`;
+            const hdr = (currentData.headers[ci] || '').toLowerCase();
+            if (hdr === 'api_key') {
+              const raw = String(c || '').trim();
+              const masked = !raw ? '—' : (raw.length > 10 ? raw.slice(0, 4) + '••••' + raw.slice(-4) : '••••••••');
+              return `<td style="font-family:'JetBrains Mono',monospace;font-size:11.5px;">${escapeHtml(masked)}</td>`;
+            }
             return `<td>${escapeHtml(c)}</td>`;
           }).join('')}
           <td class="sticky-col-act"><button class="edit-btn" onclick="openModal(${idx})"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Edit</span></button></td>

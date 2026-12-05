@@ -11,7 +11,18 @@ const TABS = [
   { id: '5_Rules_Forward_Chaining', label: 'Rules Forward Chaining' },
   { id: '6_Red_Flags_Darurat', label: 'Red Flags Darurat' },
   { id: '7_Visual_Patterns', label: 'Visual Patterns' },
+  { id: '8_API_Keys', label: 'API Keys & Models', optional: true },
 ];
+
+const API_KEYS_FALLBACK = {
+  headers: ['id', 'nama_config', 'provider', 'model', 'base_url', 'api_key', 'status', 'priority', 'catatan'],
+  rows: [
+    ['K01', 'Gemini Default', 'gemini', 'gemini-2.5-flash', 'https://generativelanguage.googleapis.com/v1beta', '', 'Standby', '1', 'Isi API key Google AI Studio di Google Sheets'],
+    ['K02', 'OpenAI Chat', 'openai', 'gpt-4o-mini', 'https://api.openai.com/v1', '', 'Standby', '2', 'Support GPT-4o / GPT-4.1 / o-series'],
+    ['K03', 'Anthropic Claude', 'anthropic', 'claude-sonnet-4-20250514', 'https://api.anthropic.com/v1', '', 'Standby', '3', 'Support Claude 3.7 / 4 Sonnet & Haiku'],
+    ['K04', 'OpenRouter Universal', 'openrouter', 'anthropic/claude-3.5-sonnet', 'https://openrouter.ai/api/v1', '', 'Standby', '4', '1 key untuk semua model (Llama/DeepSeek/Qwen/Claude)'],
+  ],
+};
 
 function parseCsvRows(text) {
   const rows = [];
@@ -78,7 +89,20 @@ module.exports = async function handler(req, res) {
 
   try {
     const settled = await Promise.all(
-      TABS.map(async (t) => [t.id, await fetchLiveTab(t.id)])
+      TABS.map(async (t) => {
+        try {
+          const data = await fetchLiveTab(t.id);
+          if (t.id === '8_API_Keys' && (!data.headers || !data.headers.length)) {
+            return [t.id, API_KEYS_FALLBACK];
+          }
+          return [t.id, data];
+        } catch (tabErr) {
+          if (t.optional && t.id === '8_API_Keys') {
+            return [t.id, API_KEYS_FALLBACK];
+          }
+          throw tabErr;
+        }
+      })
     );
     const sheets = Object.fromEntries(settled);
     const counts = {};

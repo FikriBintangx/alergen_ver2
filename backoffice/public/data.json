@@ -31,6 +31,10 @@
       {
         "id": "7_Visual_Patterns",
         "label": "Visual Patterns"
+      },
+      {
+        "id": "8_API_Keys",
+        "label": "API Keys & Models"
       }
     ],
     "counts": {
@@ -40,7 +44,8 @@
       "4_Skincare_INCI": 61,
       "5_Rules_Forward_Chaining": 26,
       "6_Red_Flags_Darurat": 6,
-      "7_Visual_Patterns": 26
+      "7_Visual_Patterns": 26,
+      "8_API_Keys": 4
     }
   },
   "sheets": {
@@ -2466,6 +2471,65 @@
           "Lenting keabuan/keruh di atas dasar keunguan/cokelat gelap",
           "Satu sisi dada, punggung, pinggang, leher, atau satu sisi wajah/dahi",
           "Mengenai ujung hidung, dahi, atau sekitar MATA (risiko kebutaan) — SEGERA ke dokter <72 jam"
+        ]
+      ]
+    },
+    "8_API_Keys": {
+      "headers": [
+        "id",
+        "nama_config",
+        "provider",
+        "model",
+        "base_url",
+        "api_key",
+        "status",
+        "priority",
+        "catatan"
+      ],
+      "rows": [
+        [
+          "K01",
+          "Gemini Default",
+          "gemini",
+          "gemini-2.5-flash",
+          "https://generativelanguage.googleapis.com/v1beta",
+          "",
+          "Standby",
+          "1",
+          "Isi API key Google AI Studio di Google Sheets"
+        ],
+        [
+          "K02",
+          "OpenAI Chat",
+          "openai",
+          "gpt-4o-mini",
+          "https://api.openai.com/v1",
+          "",
+          "Standby",
+          "2",
+          "Support GPT-4o / GPT-4.1 / o-series"
+        ],
+        [
+          "K03",
+          "Anthropic Claude",
+          "anthropic",
+          "claude-sonnet-4-20250514",
+          "https://api.anthropic.com/v1",
+          "",
+          "Standby",
+          "3",
+          "Support Claude 3.7 / 4 Sonnet & Haiku"
+        ],
+        [
+          "K04",
+          "OpenRouter Universal",
+          "openrouter",
+          "anthropic/claude-3.5-sonnet",
+          "https://openrouter.ai/api/v1",
+          "",
+          "Standby",
+          "4",
+          "1 key untuk semua model (Llama/DeepSeek/Qwen/Claude)"
         ]
       ]
     }
