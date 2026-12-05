@@ -1579,10 +1579,16 @@
             <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <input id="searchInput" class="search-input" type="text" placeholder="Cari ID, nama, gejala, makanan, bahan INCI, atau ciri visual..." oninput="renderTable()" />
           </div>
-          <button class="btn btn-primary" onclick="openModal(-1)">
-            <svg class="ico ico-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
-            <span>Tambah Data</span>
-          </button>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button id="globalAiToggleBtn" class="btn hidden" onclick="toggleGlobalAiChat()" title="Aktifkan/Nonaktifkan penggunaan API Key untuk Chat secara global">
+              <span id="globalAiDot" class="live-dot"></span>
+              <span id="globalAiLabel">Chat AI: Aktif</span>
+            </button>
+            <button class="btn btn-primary" onclick="openModal(-1)">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+              <span>Tambah Data</span>
+            </button>
+          </div>
         </div>
         <div class="table-scroll">
           <table>
@@ -2067,7 +2073,49 @@
       return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     }
 
+    const GLOBAL_AI_KEY = 'alergiq_global_ai_enabled';
+    let globalAiEnabled = (() => {
+      try { return localStorage.getItem(GLOBAL_AI_KEY) !== '0'; } catch (_) { return true; }
+    })();
+
+    function renderGlobalAiToggle() {
+      const btn = document.getElementById('globalAiToggleBtn');
+      const dot = document.getElementById('globalAiDot');
+      const lbl = document.getElementById('globalAiLabel');
+      if (!btn || !dot || !lbl) return;
+      btn.classList.toggle('hidden', activeTab !== '8_API_Keys');
+      dot.style.background = globalAiEnabled ? 'var(--emerald)' : 'var(--rose)';
+      dot.style.animation = globalAiEnabled ? 'pulse-green 2s infinite' : 'none';
+      lbl.textContent = globalAiEnabled ? 'Chat AI: Aktif' : 'Chat AI: Nonaktif (Offline)';
+    }
+
+    function toggleGlobalAiChat() {
+      globalAiEnabled = !globalAiEnabled;
+      try { localStorage.setItem(GLOBAL_AI_KEY, globalAiEnabled ? '1' : '0'); } catch (_) {}
+      renderGlobalAiToggle();
+      logActivity('system', globalAiEnabled ? 'Master Switch Chat AI: Aktif' : 'Master Switch Chat AI: Nonaktif', 'Global API key usage untuk fitur chat');
+      showToast(globalAiEnabled ? 'Chat AI diaktifkan (menggunakan API Key Active)' : 'Chat AI dinonaktifkan (mode Offline KB)');
+    }
+
+    function toggleApiKeyStatus(idx) {
+      const row = currentData.rows?.[idx];
+      if (!row) return;
+      const cur = String(row[6] || 'Standby').trim().toLowerCase();
+      const next = cur === 'active' ? 'Disabled' : 'Active';
+      row[6] = next;
+      if (allSheets['8_API_Keys']?.rows?.[idx]) {
+        allSheets['8_API_Keys'].rows[idx][6] = next;
+      }
+      const ov = loadLocalOverrides();
+      ov['8_API_Keys'] = currentData.rows;
+      saveLocalOverrides(ov);
+      renderTable();
+      logActivity('data', `API Key ${row[0] || ''} ${next === 'Active' ? 'diaktifkan' : 'dinonaktifkan'}`, `${row[2] || '-'} / ${row[3] || '-'}`);
+      showToast(`${row[0] || 'API Key'} → ${next}`);
+    }
+
     function renderTable() {
+      renderGlobalAiToggle();
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
       document.getElementById('tableHead').innerHTML =
         '<tr>' + currentData.headers.map((h, ci) => {
@@ -2094,6 +2142,10 @@
               const raw = String(c || '').trim();
               const masked = !raw ? '—' : (raw.length > 10 ? raw.slice(0, 4) + '••••' + raw.slice(-4) : '••••••••');
               return `<td style="font-family:'JetBrains Mono',monospace;font-size:11.5px;">${escapeHtml(masked)}</td>`;
+            }
+            if (activeTab === '8_API_Keys' && hdr === 'status') {
+              const isAct = String(c || '').trim().toLowerCase() === 'active';
+              return `<td><button type="button" class="btn" onclick="toggleApiKeyStatus(${idx})" style="height:26px;padding:0 10px;font-size:11px;border-radius:99px;background:${isAct ? 'var(--emerald-bg)' : 'var(--rose-bg)'};border-color:${isAct ? 'rgba(22,163,74,0.35)' : 'var(--rose-border)'};color:${isAct ? 'var(--emerald)' : 'var(--rose)'};">${isAct ? '● Active' : '○ ' + escapeHtml(c || 'Disabled')}</button></td>`;
             }
             return `<td>${escapeHtml(c)}</td>`;
           }).join('')}
