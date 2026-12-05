@@ -92,7 +92,7 @@ module.exports = async function handler(req, res) {
       TABS.map(async (t) => {
         try {
           const data = await fetchLiveTab(t.id);
-          if (t.id === '8_API_Keys' && (!data.headers || !data.headers.length)) {
+          if (t.id === '8_API_Keys' && (!data.headers || !data.headers.includes('api_key'))) {
             return [t.id, API_KEYS_FALLBACK];
           }
           return [t.id, data];
