@@ -165,8 +165,12 @@ class RagService {
                       ]
                     }
                   ],
+                  'generationConfig': {
+                    'thinkingConfig': {'thinkingBudget': 0},
+                    'maxOutputTokens': 512,
+                  },
                 }))
-            .timeout(const Duration(seconds: 20));
+            .timeout(const Duration(seconds: 35));
         if (resp.statusCode != 200) throw Exception('Gemini ${resp.statusCode}');
         final data = jsonDecode(utf8.decode(resp.bodyBytes));
         return (data['candidates']?[0]?['content']?['parts']?[0]?['text'] ?? '')
@@ -189,7 +193,7 @@ class RagService {
                     {'role': 'user', 'content': userPrompt}
                   ],
                 }))
-            .timeout(const Duration(seconds: 20));
+            .timeout(const Duration(seconds: 35));
         if (resp.statusCode != 200) throw Exception('Anthropic ${resp.statusCode}');
         final data = jsonDecode(utf8.decode(resp.bodyBytes));
         return (data['content']?[0]?['text'] ?? '').toString();
@@ -210,7 +214,7 @@ class RagService {
                     {'role': 'user', 'content': userPrompt},
                   ],
                 }))
-            .timeout(const Duration(seconds: 20));
+            .timeout(const Duration(seconds: 35));
         if (resp.statusCode != 200) throw Exception('${cfg.provider} ${resp.statusCode}');
         final data = jsonDecode(utf8.decode(resp.bodyBytes));
         return (data['choices']?[0]?['message']?['content'] ?? '').toString();
