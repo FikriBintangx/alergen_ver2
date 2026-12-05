@@ -1907,7 +1907,15 @@
       updateSource(meta.source, meta.synced_at);
       updateKpis();
       renderTabs();
-      await renderDashboardCharts();
+      let savedTab = 'dashboard';
+      try { savedTab = localStorage.getItem(ACTIVE_TAB_KEY) || 'dashboard'; } catch (_) {}
+      if (savedTab === 'activity') {
+        showActivityLog();
+      } else if (savedTab !== 'dashboard' && (meta.tabs || []).some(t => t.id === savedTab)) {
+        await selectTab(savedTab);
+      } else {
+        await renderDashboardCharts();
+      }
 
       setInterval(async () => {
         if (document.hidden) return;
@@ -1938,9 +1946,16 @@
       `).join('');
     }
 
+    const ACTIVE_TAB_KEY = 'alergiq_active_tab';
+
+    function saveActiveTab(tab) {
+      try { localStorage.setItem(ACTIVE_TAB_KEY, tab); } catch (_) {}
+    }
+
     async function showDashboard() {
       toggleSidebar(false);
       activeTab = 'dashboard';
+      saveActiveTab(activeTab);
       document.getElementById('activeTitle').textContent = 'Dashboard Ringkasan';
       document.getElementById('dashboardView').classList.remove('hidden');
       document.getElementById('tableView').classList.add('hidden');
@@ -1952,6 +1967,7 @@
     function showActivityLog() {
       toggleSidebar(false);
       activeTab = 'activity';
+      saveActiveTab(activeTab);
       document.getElementById('activeTitle').textContent = 'Activity Log';
       document.getElementById('dashboardView').classList.add('hidden');
       document.getElementById('tableView').classList.add('hidden');
@@ -1963,6 +1979,7 @@
     async function selectTab(tabId) {
       toggleSidebar(false);
       activeTab = tabId;
+      saveActiveTab(activeTab);
       const tabObj = (meta.tabs || []).find(t => t.id === tabId);
       if (tabObj) document.getElementById('activeTitle').textContent = tabObj.label;
       document.getElementById('dashboardView').classList.add('hidden');
