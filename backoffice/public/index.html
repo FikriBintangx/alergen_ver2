@@ -1856,6 +1856,7 @@
       if (!payload.meta || !payload.sheets) throw new Error('Invalid live payload');
       meta = payload.meta;
       allSheets = payload.sheets;
+      applyLocalOverridesToSheets();
       liveMode = true;
       return payload;
     }
@@ -2238,12 +2239,31 @@
 
     function closeModal() { document.getElementById('modalBackdrop').classList.remove('open'); }
 
-    async function saveRow() {
-      if (!localServerMode) {
-        window.open(meta.spreadsheet_url, '_blank', 'noopener');
-        showToast('Membuka Google Sheets — edit di sana lalu klik Sync Live!');
-        return;
+    const LOCAL_OVERRIDES_KEY = 'alergiq_local_overrides';
+
+    function loadLocalOverrides() {
+      try {
+        return JSON.parse(localStorage.getItem(LOCAL_OVERRIDES_KEY) || '{}');
+      } catch (_) {
+        return {};
       }
+    }
+
+    function saveLocalOverrides(map) {
+      try { localStorage.setItem(LOCAL_OVERRIDES_KEY, JSON.stringify(map)); } catch (_) {}
+    }
+
+    function applyLocalOverridesToSheets() {
+      const ov = loadLocalOverrides();
+      for (const [tabId, rows] of Object.entries(ov)) {
+        if (allSheets[tabId] && Array.isArray(rows)) {
+          allSheets[tabId].rows = rows;
+          if (meta && meta.counts) meta.counts[tabId] = rows.length;
+        }
+      }
+    }
+
+    async function saveRow() {
       const btn = document.getElementById('saveBtn');
       btn.disabled = true;
       btn.textContent = 'Menyimpan...';
@@ -2264,6 +2284,31 @@
         row = [id, nama, prov, model, baseUrl, key, status, priority, catatan];
       } else {
         row = currentData.headers.map((_, i) => document.getElementById(`f_${i}`).value);
+      }
+
+      if (!localServerMode) {
+        const rows = [...(currentData.rows || [])];
+        const isNew = editingIdx === -1;
+        if (isNew) {
+          rows.push(row);
+        } else {
+          rows[editingIdx] = row;
+        }
+        currentData.rows = rows;
+        if (allSheets[activeTab]) allSheets[activeTab].rows = rows;
+        if (meta && meta.counts) meta.counts[activeTab] = rows.length;
+        const ov = loadLocalOverrides();
+        ov[activeTab] = rows;
+        saveLocalOverrides(ov);
+        updateKpis();
+        renderTabs();
+        renderTable();
+        logActivity('data', isNew ? `Tambah data di ${activeTab}` : `Edit data di ${activeTab}`, `ID: ${row[0] || '-'}${activeTab === '8_API_Keys' ? ` (${row[2]} / ${row[3]})` : ''}`);
+        closeModal();
+        showToast('Tersimpan langsung di backoffice!');
+        btn.disabled = false;
+        btn.textContent = 'Simpan ke Sheets';
+        return;
       }
       try {
         const url = editingIdx === -1
