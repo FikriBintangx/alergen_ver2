@@ -70,6 +70,15 @@ function parseCsvRows(text) {
   return { headers, rows: dataRows };
 }
 
+async function fetchLiveApiKeysFromRepo() {
+  const url = `https://raw.githubusercontent.com/FikriBintangx/alergen_ver2/main/backoffice/public/api_keys.json?_cb=${Date.now()}`;
+  const resp = await fetch(url, { cache: 'no-store' });
+  if (!resp.ok) return null;
+  const data = await resp.json();
+  if (data && Array.isArray(data.headers) && Array.isArray(data.rows)) return data;
+  return null;
+}
+
 async function fetchLiveTab(tabId) {
   const url = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabId)}&_cb=${Date.now()}`;
   const resp = await fetch(url, { cache: 'no-store' });
@@ -91,6 +100,10 @@ module.exports = async function handler(req, res) {
     const settled = await Promise.all(
       TABS.map(async (t) => {
         try {
+          if (t.id === '8_API_Keys') {
+            const repoKeys = await fetchLiveApiKeysFromRepo();
+            if (repoKeys) return [t.id, repoKeys];
+          }
           const data = await fetchLiveTab(t.id);
           if (t.id === '8_API_Keys' && (!data.headers || !data.headers.includes('api_key'))) {
             return [t.id, API_KEYS_FALLBACK];
