@@ -41,6 +41,61 @@ void _applySystemBars(bool dark) {
   ));
 }
 
+Future<void> showAlergiQPopup(
+  BuildContext context, {
+  required String title,
+  required String message,
+  String buttonLabel = 'Mengerti',
+}) {
+  return showDialog<void>(
+    context: context,
+    builder: (ctx) => Dialog(
+      backgroundColor: AppTheme.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: AppTheme.borderSubtle),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const CatMascot(size: 56),
+            const SizedBox(height: 14),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppTheme.text,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppTheme.muted,
+                fontSize: 13.5,
+                height: 1.45,
+              ),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: Text(buttonLabel),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class AlergiQApp extends StatelessWidget {
   const AlergiQApp({super.key});
 
@@ -432,8 +487,10 @@ class _LoginScreenState extends State<LoginScreen> {
       _skinType = 'Normal';
       _history = 'no';
     });
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Profil data diri dihapus.')),
+    showAlergiQPopup(
+      context,
+      title: 'Profil Dihapus',
+      message: 'Profil data diri kamu berhasil dihapus.',
     );
   }
 
@@ -984,6 +1041,16 @@ class _SymptomScreenState extends State<SymptomScreen> {
               padding: const EdgeInsets.fromLTRB(24, 8, 24, 20),
               child: ElevatedButton(
                 onPressed: () {
+                  if (_selected.isEmpty && _otherCtrl.text.trim().isEmpty) {
+                    HapticFeedback.mediumImpact();
+                    showAlergiQPopup(
+                      context,
+                      title: 'Pilih Minimal 1 Gejala',
+                      message:
+                          'Pilih minimal 1 gejala yang kamu rasakan atau tulis di kolom gejala lainnya sebelum lanjut.',
+                    );
+                    return;
+                  }
                   HapticFeedback.lightImpact();
                   Navigator.push(
                     context,
