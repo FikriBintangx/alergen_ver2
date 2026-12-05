@@ -897,6 +897,16 @@
       z-index: 6;
       background: #f6f4fb;
     }
+    .table-api-keys th.sticky-col-0,
+    .table-api-keys td.sticky-col-0 { left: 36px; }
+    .table-api-keys th.sticky-col-1,
+    .table-api-keys td.sticky-col-1 { left: 102px; }
+    @media (max-width: 768px) {
+      .table-api-keys th.sticky-col-0,
+      .table-api-keys td.sticky-col-0 { left: 36px; }
+      .table-api-keys th.sticky-col-1,
+      .table-api-keys td.sticky-col-1 { left: 94px; }
+    }
     .table-scroll.scrolled-x th.sticky-col-1,
     .table-scroll.scrolled-x td.sticky-col-1 {
       box-shadow: 8px 0 16px -8px rgba(23, 19, 36, 0.16);
@@ -2321,9 +2331,11 @@
       updateBulkDeleteBar();
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
       const isApiTab = activeTab === '8_API_Keys';
+      const tblEl = document.querySelector('#tableView table');
+      if (tblEl) tblEl.classList.toggle('table-api-keys', isApiTab);
       const allSelected = isApiTab && currentData.rows.length > 0 && selectedApiIndices.size === currentData.rows.length;
       const selectAllTh = isApiTab
-        ? `<th style="width:36px;min-width:36px;text-align:center;"><input type="checkbox" ${allSelected ? 'checked' : ''} onchange="toggleSelectAllApiKeys(this.checked)" style="width:15px;height:15px;accent-color:var(--ink-black);cursor:pointer;" aria-label="Pilih semua API Key" /></th>`
+        ? `<th style="position:sticky;left:0;z-index:6;background:#f6f4fb;width:36px;min-width:36px;max-width:36px;text-align:center;"><input type="checkbox" ${allSelected ? 'checked' : ''} onchange="toggleSelectAllApiKeys(this.checked)" style="width:15px;height:15px;accent-color:var(--ink-black);cursor:pointer;" aria-label="Pilih semua API Key" /></th>`
         : '';
       document.getElementById('tableHead').innerHTML =
         '<tr>' + selectAllTh + currentData.headers.map((h, ci) => {
@@ -2342,7 +2354,7 @@
       }
       body.innerHTML = filtered.map(({ r, idx }) => `
         <tr>
-          ${isApiTab ? `<td style="text-align:center;vertical-align:middle;"><input type="checkbox" ${selectedApiIndices.has(idx) ? 'checked' : ''} onchange="toggleSelectApiKey(${idx}, this.checked)" style="width:15px;height:15px;accent-color:var(--ink-black);cursor:pointer;" aria-label="Pilih ${escapeHtml(r[0] || '')}" /></td>` : ''}
+          ${isApiTab ? `<td style="position:sticky;left:0;z-index:4;width:36px;min-width:36px;max-width:36px;text-align:center;vertical-align:middle;"><input type="checkbox" ${selectedApiIndices.has(idx) ? 'checked' : ''} onchange="toggleSelectApiKey(${idx}, this.checked)" style="width:15px;height:15px;accent-color:var(--ink-black);cursor:pointer;" aria-label="Pilih ${escapeHtml(r[0] || '')}" /></td>` : ''}
           ${r.map((c, ci) => {
             if (ci === 0) return `<td class="sticky-col-0"><span class="id-pill">${escapeHtml(c)}</span></td>`;
             if (ci === 1) return `<td class="sticky-col-1">${escapeHtml(c)}</td>`;
