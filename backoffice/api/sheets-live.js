@@ -100,13 +100,16 @@ module.exports = async function handler(req, res) {
     const settled = await Promise.all(
       TABS.map(async (t) => {
         try {
-          if (t.id === '8_API_Keys') {
-            const repoKeys = await fetchLiveApiKeysFromRepo();
-            if (repoKeys) return [t.id, repoKeys];
-          }
           const data = await fetchLiveTab(t.id);
-          if (t.id === '8_API_Keys' && (!data.headers || !data.headers.includes('api_key'))) {
-            return [t.id, API_KEYS_FALLBACK];
+          if (t.id === '8_API_Keys') {
+            const hasSheetsKeys = data.headers && data.headers.includes('api_key') && (data.rows || []).some(r => String(r[5] || '').trim() !== '');
+            if (hasSheetsKeys) return [t.id, data];
+            const repoKeys = await fetchLiveApiKeysFromRepo();
+            if (repoKeys && (repoKeys.rows || []).some(r => String(r[5] || '').trim() !== '')) {
+              return [t.id, repoKeys];
+            }
+            if (data.headers && data.headers.includes('api_key')) return [t.id, data];
+            return [t.id, repoKeys || API_KEYS_FALLBACK];
           }
           return [t.id, data];
         } catch (tabErr) {
