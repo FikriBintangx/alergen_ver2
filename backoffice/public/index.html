@@ -257,6 +257,15 @@
       justify-content: center;
       box-shadow: 0 6px 16px -6px rgba(23, 19, 36, 0.35);
       flex-shrink: 0;
+      cursor: pointer;
+      transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.16s ease;
+    }
+    .brand-icon:hover {
+      transform: scale(1.07);
+      box-shadow: 0 10px 22px -6px rgba(109, 40, 217, 0.45);
+    }
+    .brand-icon:active {
+      transform: scale(0.95);
     }
     .brand-icon img {
       width: 100%;
@@ -889,6 +898,93 @@
     }
     .toast.show { display: block; }
 
+    /* Interactive Logo Zoom Lightbox */
+    .logo-modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(9, 7, 22, 0.56);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 70;
+      padding: 20px;
+    }
+    .logo-modal-backdrop.open { display: flex; }
+    .logo-modal {
+      width: 100%;
+      max-width: 580px;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(22px);
+      border: 1px solid rgba(255, 255, 255, 0.96);
+      border-radius: 22px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 30px 70px -16px rgba(9, 7, 22, 0.55);
+      animation: logoZoomPop 0.28s cubic-bezier(0.22, 1.18, 0.36, 1) forwards;
+    }
+    @keyframes logoZoomPop {
+      0% { opacity: 0; transform: scale(0.58) translateY(10px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .logo-modal-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 2px 4px;
+    }
+    .logo-modal-title {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-black);
+      letter-spacing: 0.04em;
+    }
+    .logo-modal-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .logo-close-btn {
+      width: 32px;
+      height: 32px;
+      min-width: 32px;
+      min-height: 32px;
+      aspect-ratio: 1 / 1;
+      padding: 0;
+      border-radius: 50%;
+      border: 1px solid rgba(0, 0, 0, 0.14);
+      background: #ffffff;
+      color: var(--ink-black);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.14s ease, border-color 0.14s ease;
+    }
+    .logo-close-btn:hover {
+      border-color: var(--ink-black);
+      transform: scale(1.06);
+    }
+    .logo-modal-img-wrap {
+      border-radius: 14px;
+      overflow: hidden;
+      background: #090716;
+      border: 1px solid rgba(109, 40, 217, 0.35);
+      aspect-ratio: 600 / 420;
+    }
+    .logo-modal-img-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
     .menu-btn {
       display: none;
       width: 34px; height: 34px;
@@ -945,9 +1041,9 @@
 
   <aside id="sidebar" class="sidebar">
     <div class="sidebar-brand">
-      <div class="brand-icon">
+      <button type="button" class="brand-icon" onclick="openLogoModal()" title="Perbesar logo AlergiQ" aria-label="Perbesar logo AlergiQ">
         <img src="/alergiq-deity-icon.png" alt="AlergiQ Deity Logo" />
-      </div>
+      </button>
       <div class="brand-meta">
         <div class="brand-title">AlergiQ Backoffice</div>
         <div class="brand-sub">Expert System Dataset</div>
@@ -1227,6 +1323,26 @@
     </div>
   </div>
 
+  <div id="logoModalBackdrop" class="logo-modal-backdrop" onclick="if (event.target === this) closeLogoModal()">
+    <div class="logo-modal" role="dialog" aria-modal="true" aria-label="AlergiQ Deity Logo Preview">
+      <div class="logo-modal-head">
+        <span class="logo-modal-title">:: ALERGIQ // CORE · ASCLEPIUS V2 ::</span>
+        <div class="logo-modal-actions">
+          <a class="btn" style="height:30px;padding:0 10px;font-size:11.5px;text-decoration:none;" href="/alergiq-deity-logo.png" download="alergiq-deity-logo.png">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>PNG</span>
+          </a>
+          <button type="button" class="logo-close-btn" onclick="closeLogoModal()" title="Tutup" aria-label="Tutup preview logo">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="logo-modal-img-wrap">
+        <img src="/alergiq-deity-logo.png" alt="AlergiQ Classical Deity Logo Full Size" />
+      </div>
+    </div>
+  </div>
+
   <div id="toast" class="toast"></div>
 
   <script>
@@ -1261,6 +1377,18 @@
       document.getElementById('sidebar').classList.toggle('open', open);
       document.getElementById('sidebarOverlay').classList.toggle('open', open);
     }
+
+    function openLogoModal() {
+      document.getElementById('logoModalBackdrop').classList.add('open');
+    }
+
+    function closeLogoModal() {
+      document.getElementById('logoModalBackdrop').classList.remove('open');
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') closeLogoModal();
+    });
 
     function toggleRulerSidebar(forceState) {
       const sb = document.getElementById('sidebar');
