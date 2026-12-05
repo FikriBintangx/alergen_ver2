@@ -2274,6 +2274,7 @@
       saveLocalOverrides(ov);
       renderTable();
       logActivity('data', `API Key ${row[0] || ''} ${next === 'Active' ? 'diaktifkan' : 'dinonaktifkan'}`, `${row[2] || '-'} / ${row[3] || '-'}`);
+      syncWriteToGoogleSheets('8_API_Keys', currentData.headers, currentData.rows);
       showToast(`${row[0] || 'API Key'} → ${next}`);
     }
 
@@ -2323,6 +2324,7 @@
       renderTabs();
       renderTable();
       logActivity('data', `Hapus ${removedIds.length} API Key`, removedIds.join(', '));
+      syncWriteToGoogleSheets('8_API_Keys', currentData.headers, remaining);
       showToast(`${removedIds.length} API Key dihapus`);
     }
 
@@ -2513,6 +2515,25 @@
     function closeModal() { document.getElementById('modalBackdrop').classList.remove('open'); }
 
     const LOCAL_OVERRIDES_KEY = 'alergiq_local_overrides';
+    const GAS_WEBHOOK_KEY = 'alergiq_gas_webhook';
+
+    async function syncWriteToGoogleSheets(tabId, headers, rows) {
+      let webhookUrl = '';
+      try { webhookUrl = localStorage.getItem(GAS_WEBHOOK_KEY) || ''; } catch (_) {}
+      try {
+        const resp = await fetch('/api/sheets-write', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tabId, headers, rows, webhook_url: webhookUrl }),
+        });
+        const data = await resp.json();
+        if (data.ok && data.synced_to_sheets) {
+          logActivity('sync', `Tersimpan ke Google Sheets (${tabId})`, `${rows.length} baris`);
+          return true;
+        }
+      } catch (_) {}
+      return false;
+    }
 
     function loadLocalOverrides() {
       try {
@@ -2578,7 +2599,8 @@
         renderTable();
         logActivity('data', isNew ? `Tambah data di ${activeTab}` : `Edit data di ${activeTab}`, `ID: ${row[0] || '-'}${activeTab === '8_API_Keys' ? ` (${row[2]} / ${row[3]})` : ''}`);
         closeModal();
-        showToast('Tersimpan langsung di backoffice!');
+        const synced = await syncWriteToGoogleSheets(activeTab, currentData.headers, rows);
+        showToast(synced ? 'Tersimpan ke Google Sheets!' : 'Tersimpan di backoffice!');
         btn.disabled = false;
         btn.textContent = 'Simpan ke Sheets';
         return;
