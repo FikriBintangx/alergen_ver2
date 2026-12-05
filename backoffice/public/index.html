@@ -827,12 +827,23 @@
       outline: none;
     }
     .search-input:focus { border-color: var(--ink-black); background: #ffffff; }
-    .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; flex: 1; }
-    table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .table-scroll {
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      flex: 1;
+      position: relative;
+    }
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 12.5px;
+    }
     thead th {
       position: sticky;
       top: 0;
-      background: rgba(247, 246, 251, 0.96);
+      z-index: 3;
+      background: #f6f4fb;
       color: var(--muted);
       font-weight: 700;
       text-align: left;
@@ -850,8 +861,64 @@
       max-width: 280px;
       line-height: 1.45;
       color: var(--text);
+      background: rgba(255, 255, 255, 0.94);
     }
-    tbody tr:hover { background: rgba(124, 58, 237, 0.04); }
+    tbody tr:hover td { background: #f6f2fd; }
+
+    /* Sticky Key Columns (ID + Key Name/Point) on Horizontal Scroll */
+    th.sticky-col-0,
+    td.sticky-col-0 {
+      position: sticky;
+      left: 0;
+      width: 66px;
+      min-width: 66px;
+      max-width: 66px;
+      padding-left: 14px;
+      padding-right: 10px;
+      z-index: 4;
+    }
+    th.sticky-col-1,
+    td.sticky-col-1 {
+      position: sticky;
+      left: 66px;
+      width: 196px;
+      min-width: 196px;
+      max-width: 196px;
+      z-index: 4;
+      border-right: 1px solid var(--hairline);
+      transition: box-shadow 0.18s ease;
+    }
+    td.sticky-col-1 {
+      font-weight: 600;
+      color: var(--text-strong);
+    }
+    thead th.sticky-col-0,
+    thead th.sticky-col-1 {
+      z-index: 6;
+      background: #f6f4fb;
+    }
+    .table-scroll.scrolled-x th.sticky-col-1,
+    .table-scroll.scrolled-x td.sticky-col-1 {
+      box-shadow: 8px 0 16px -8px rgba(23, 19, 36, 0.16);
+    }
+    @media (min-width: 769px) {
+      th.sticky-col-act,
+      td.sticky-col-act {
+        position: sticky;
+        right: 0;
+        z-index: 4;
+        border-left: 1px solid var(--hairline);
+        transition: box-shadow 0.18s ease;
+      }
+      thead th.sticky-col-act {
+        z-index: 6;
+        background: #f6f4fb;
+      }
+      .table-scroll.has-scroll-right th.sticky-col-act,
+      .table-scroll.has-scroll-right td.sticky-col-act {
+        box-shadow: -8px 0 16px -8px rgba(23, 19, 36, 0.14);
+      }
+    }
     .id-pill {
       font-family: 'JetBrains Mono', monospace;
       font-size: 11px;
@@ -1110,6 +1177,23 @@
       .topbar-actions .btn { flex: 1 1 auto; justify-content: center; }
       .welcome-title { font-size: 22px; }
       table { min-width: 660px; }
+      th.sticky-col-0,
+      td.sticky-col-0 {
+        width: 58px;
+        min-width: 58px;
+        max-width: 58px;
+        padding-left: 12px;
+        padding-right: 8px;
+      }
+      th.sticky-col-1,
+      td.sticky-col-1 {
+        left: 58px;
+        width: 132px;
+        min-width: 132px;
+        max-width: 132px;
+        padding-left: 10px;
+        padding-right: 10px;
+      }
     }
   </style>
 </head>
@@ -1756,7 +1840,10 @@
     function renderTable() {
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
       document.getElementById('tableHead').innerHTML =
-        '<tr>' + currentData.headers.map(h => `<th>${escapeHtml(h)}</th>`).join('') + '<th>Aksi</th></tr>';
+        '<tr>' + currentData.headers.map((h, ci) => {
+          const cls = ci === 0 ? ' class="sticky-col-0"' : (ci === 1 ? ' class="sticky-col-1"' : '');
+          return `<th${cls}>${escapeHtml(h)}</th>`;
+        }).join('') + '<th class="sticky-col-act">Aksi</th></tr>';
       const filtered = currentData.rows
         .map((r, idx) => ({ r, idx }))
         .filter(({ r }) => !q || r.some(c => String(c).toLowerCase().includes(q)));
@@ -1764,15 +1851,35 @@
       const body = document.getElementById('tableBody');
       if (!filtered.length) {
         body.innerHTML = `<tr><td colspan="${currentData.headers.length + 1}" style="color:var(--muted);padding:24px;">Tidak ada data yang cocok.</td></tr>`;
+        updateTableScrollState();
         return;
       }
       body.innerHTML = filtered.map(({ r, idx }) => `
         <tr>
-          ${r.map((c, ci) => ci === 0 ? `<td><span class="id-pill">${escapeHtml(c)}</span></td>` : `<td>${escapeHtml(c)}</td>`).join('')}
-          <td><button class="edit-btn" onclick="openModal(${idx})"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Edit</span></button></td>
+          ${r.map((c, ci) => {
+            if (ci === 0) return `<td class="sticky-col-0"><span class="id-pill">${escapeHtml(c)}</span></td>`;
+            if (ci === 1) return `<td class="sticky-col-1">${escapeHtml(c)}</td>`;
+            return `<td>${escapeHtml(c)}</td>`;
+          }).join('')}
+          <td class="sticky-col-act"><button class="edit-btn" onclick="openModal(${idx})"><svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg><span>Edit</span></button></td>
         </tr>
       `).join('');
+      requestAnimationFrame(updateTableScrollState);
     }
+
+    function updateTableScrollState() {
+      const scroller = document.querySelector('.table-scroll');
+      if (!scroller) return;
+      scroller.classList.toggle('scrolled-x', scroller.scrollLeft > 4);
+      scroller.classList.toggle('has-scroll-right', scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 4);
+    }
+
+    (function bindTableHorizontalScroll() {
+      const scroller = document.querySelector('.table-scroll');
+      if (!scroller) return;
+      scroller.addEventListener('scroll', updateTableScrollState, { passive: true });
+      window.addEventListener('resize', updateTableScrollState, { passive: true });
+    })();
 
     function openModal(idx) {
       editingIdx = idx;
