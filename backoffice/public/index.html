@@ -2170,11 +2170,70 @@
       }
     }
 
+    function captureSheetSnapshot() {
+      const snap = {};
+      for (const [tabId, sheet] of Object.entries(allSheets || {})) {
+        const map = new Map();
+        for (const row of (sheet.rows || [])) {
+          const id = String(row[0] ?? '').trim();
+          if (id) map.set(id, JSON.stringify(row));
+        }
+        snap[tabId] = map;
+      }
+      return snap;
+    }
+
+    function detectSheetDiffs(prevSnap) {
+      if (!prevSnap || !Object.keys(prevSnap).length) return;
+      for (const [tabId, sheet] of Object.entries(allSheets || {})) {
+        const oldMap = prevSnap[tabId];
+        if (!oldMap) continue;
+        const rows = sheet.rows || [];
+        const newMap = new Map();
+        const added = [];
+        const updated = [];
+        for (const row of rows) {
+          const id = String(row[0] ?? '').trim();
+          if (!id) continue;
+          const sig = JSON.stringify(row);
+          newMap.set(id, sig);
+          if (!oldMap.has(id)) {
+            added.push({ id, row });
+          } else if (oldMap.get(id) !== sig) {
+            updated.push({ id, row });
+          }
+        }
+        const removed = [];
+        for (const oldId of oldMap.keys()) {
+          if (!newMap.has(oldId)) removed.push(oldId);
+        }
+
+        if (tabId === '8_API_Keys') {
+          for (const a of added) {
+            logActivity('data', `API Key baru terdeteksi: ${a.id}`, `${a.row[2] || '-'} / ${a.row[3] || '-'} (${a.row[6] || 'Standby'})`);
+          }
+          for (const u of updated) {
+            logActivity('data', `API Key diperbarui: ${u.id}`, `${u.row[2] || '-'} / ${u.row[3] || '-'} (${u.row[6] || 'Standby'})`);
+          }
+          for (const rId of removed) {
+            logActivity('data', `API Key dihapus: ${rId}`, 'Dihapus dari sheet 8_API_Keys');
+          }
+        } else if (added.length || updated.length || removed.length) {
+          const parts = [];
+          if (added.length) parts.push(`+${added.length} baru (${added.map(x => x.id).slice(0, 3).join(', ')})`);
+          if (updated.length) parts.push(`~${updated.length} edit (${updated.map(x => x.id).slice(0, 3).join(', ')})`);
+          if (removed.length) parts.push(`-${removed.length} hapus (${removed.slice(0, 3).join(', ')})`);
+          logActivity('data', `Perubahan data di ${tabId}`, parts.join(' · '));
+        }
+      }
+    }
+
     async function syncSheets(manual = true) {
       const badge = document.getElementById('syncStatusBadge');
       badge.className = 'status-badge syncing';
       badge.textContent = '↻ Syncing...';
       autoCountdown = 30;
+      const prevSnap = captureSheetSnapshot();
       try {
         if (localServerMode) {
           const res = await fetch('/api/sync', { method: 'POST' });
@@ -2184,6 +2243,7 @@
           meta.counts = data.counts;
         } else {
           await loadLiveFromVercel();
+          detectSheetDiffs(prevSnap);
           updateSource(meta.source, meta.synced_at);
         }
         updateKpis();
