@@ -18,7 +18,7 @@
       "gemini-2.5-flash",
       "https://generativelanguage.googleapis.com/v1beta",
       "",
-      "Standby",
+      "Active",
       "1",
       "Test"
     ]
