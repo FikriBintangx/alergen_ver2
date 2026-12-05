@@ -2424,10 +2424,11 @@ class _ResultScreenState extends State<ResultScreen> {
                             );
                             if (mounted) {
                               setState(() => _saved = true);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content:
-                                        Text('Hasil disimpan ke Riwayat ✅')),
+                              showAlergiQPopup(
+                                context,
+                                title: 'Tersimpan ke Riwayat',
+                                message:
+                                    'Hasil skrining kamu berhasil disimpan ke tab Riwayat.',
                               );
                             }
                           },
