@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'dart:ui' show ImageFilter;
 import 'package:flutter/material.dart';
+import 'rag_service.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -1735,9 +1736,109 @@ class ResultScreen extends StatefulWidget {
 
 class _ResultScreenState extends State<ResultScreen> {
   bool _saved = false;
+  bool _aiValidating = false;
+  bool _aiValidated = false;
+  String? _aiSummary;
 
   IdentificationResult get result => widget.result;
   String get disclaimer => widget.disclaimer;
+
+  Future<void> _runAiValidation() async {
+    if (_aiValidating || _aiValidated) return;
+    setState(() => _aiValidating = true);
+    try {
+      final top = result.results.isNotEmpty ? result.results.first : null;
+      final othersText = result.results
+          .skip(1)
+          .map((e) => '${e.label} (${e.probability}%): ${e.reason}')
+          .join('; ');
+      final prompt =
+          'Validasi hasil skrining AlergiQ berikut dan rangkum dengan singkat tanpa simbol Markdown:\n'
+          'Kondisi utama: ${top?.label ?? '-'} (${top?.probability ?? 0}%) - ${top?.reason ?? ''}\n'
+          'Tingkat keparahan: ${result.severity}\n'
+          'Kemungkinan lain: $othersText\n'
+          'Saran awal: ${result.advice}\n\n'
+          'Tugasmu: 1) Cek apakah ringkasan sudah tepat atau ada yang perlu diluruskan, 2) Jelaskan singkat kenapa kondisi ini paling mungkin, 3) Berikan ringkasan tindakan paling penting.';
+      final res = await RagService().ask(prompt);
+      if (!mounted) return;
+      setState(() {
+        _aiSummary = res.answer;
+        _aiValidated = true;
+        _aiValidating = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _aiValidating = false);
+    }
+  }
+
+  void _showOtherDetail(AllergyProb r, int rank) {
+    final pColor = _probColor(r.probability);
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppTheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+      ),
+      builder: (_) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: pColor.withOpacity(.14),
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                  child: Text(
+                    'Kemungkinan #$rank · ${r.probability}%',
+                    style: TextStyle(
+                      color: pColor,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Text(
+              r.label,
+              style: TextStyle(
+                color: AppTheme.text,
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'Kenapa kemungkinan ini muncul?',
+              style: TextStyle(
+                color: AppTheme.muted,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              r.reason.isNotEmpty
+                  ? r.reason
+                  : 'Beberapa gejala dan pemicu yang kamu pilih memiliki kecocokan parsial dengan pola kondisi ini.',
+              style: TextStyle(
+                color: AppTheme.text,
+                fontSize: 14,
+                height: 1.5,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -1798,26 +1899,52 @@ class _ResultScreenState extends State<ResultScreen> {
                       ),
                     ),
                   ),
-                  if (result.engine == 'offline_expert') ...[
-                    Container(
+                  GestureDetector(
+                    onTap: (_aiValidated || _aiValidating) ? null : _runAiValidation,
+                    child: Container(
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 4),
+                          horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: AppTheme.surface,
+                        color: _aiValidated
+                            ? AppTheme.success.withOpacity(.14)
+                            : AppTheme.accent.withOpacity(.14),
                         borderRadius: BorderRadius.circular(99),
-                        border: Border.all(color: AppTheme.borderSubtle),
-                      ),
-                      child: Text(
-                        'Mode Offline',
-                        style: TextStyle(
-                          color: AppTheme.muted,
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w600,
+                        border: Border.all(
+                          color: _aiValidated
+                              ? AppTheme.success.withOpacity(.45)
+                              : AppTheme.accent.withOpacity(.45),
                         ),
                       ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _aiValidated
+                                ? Icons.verified_rounded
+                                : Icons.auto_awesome_rounded,
+                            size: 12,
+                            color: _aiValidated
+                                ? AppTheme.success
+                                : AppTheme.accent,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            _aiValidated
+                                ? 'Validated by AI'
+                                : (_aiValidating ? 'Validating...' : 'Ask AI'),
+                            style: TextStyle(
+                              color: _aiValidated
+                                  ? AppTheme.success
+                                  : AppTheme.accent,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                    const SizedBox(width: 6),
-                  ],
+                  ),
+                  const SizedBox(width: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 10, vertical: 4),
@@ -1982,6 +2109,46 @@ class _ResultScreenState extends State<ResultScreen> {
               const SizedBox(height: 20),
 
               // Kemungkinan Lain
+              if (_aiSummary != null) ...[
+                Container(
+                  margin: const EdgeInsets.only(bottom: 18),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppTheme.success.withOpacity(.08),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: AppTheme.success.withOpacity(.32)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Icon(Icons.verified_rounded,
+                              size: 16, color: AppTheme.success),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Ringkasan & Validasi AI',
+                            style: TextStyle(
+                              color: AppTheme.success,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        _aiSummary!,
+                        style: TextStyle(
+                          color: AppTheme.text,
+                          fontSize: 13.5,
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (others.isNotEmpty) ...[
                 Text(
                   'Kemungkinan Lain',
@@ -2006,6 +2173,7 @@ class _ResultScreenState extends State<ResultScreen> {
                           color: AppTheme.surface2.withOpacity(.9)),
                     ),
                     child: ListTile(
+                      onTap: () => _showOtherDetail(r, rank),
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 4),
                       leading: Container(
@@ -2068,23 +2236,6 @@ class _ResultScreenState extends State<ResultScreen> {
                               color: AppTheme.muted, size: 18),
                         ],
                       ),
-                      onTap: () {
-                        final typeId = switch (r.type) {
-                          'kontak' => 'kontak',
-                          'makanan' => 'makanan',
-                          'debu' => 'debu',
-                          'obat' => 'obat',
-                          _ => '',
-                        };
-                        if (typeId.isNotEmpty) {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                                builder: (_) =>
-                                    AllergyDetailScreen(typeId: typeId)),
-                          );
-                        }
-                      },
                     ),
                   );
                 }),
