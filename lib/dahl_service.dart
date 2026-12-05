@@ -4,6 +4,9 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'expert_engine.dart';
+import 'skin_vision_service.dart';
+
 /// LLM service using the Dahl inference API.
 /// API key di-pass via --dart-define (JANGAN hardcode):
 ///   flutter build apk --dart-define=DAHL_API_KEY=dahl_xxx --dart-define=DAHL_MODEL=MiniMaxAI/MiniMax-M2.7
@@ -33,10 +36,18 @@ class DahlService {
     required String allergyHistory,
     required List<String> triggers,
     String? photoNote,
+    List<VisionPrediction>? visionPredictions,
   }) async {
     if (!isConfigured) {
-      throw Exception(
-          'DAHL_API_KEY belum di-set. Build dengan --dart-define=DAHL_API_KEY=...');
+      return ExpertEngine.identify(
+        symptoms: symptoms,
+        age: age,
+        gender: gender,
+        allergyHistory: allergyHistory,
+        triggers: triggers,
+        photoNote: photoNote,
+        visionPredictions: visionPredictions,
+      );
     }
 
     final prompt = '''
@@ -65,43 +76,63 @@ OUTPUT FORMAT (JSON murni):
       'temperature': 0.3,
     });
 
-    final resp = await _postWithRetry(() => http.post(
-          Uri.parse('$_baseUrl/chat/completions'),
-          headers: {
-            'Authorization': 'Bearer $_apiKey',
-            'Content-Type': 'application/json',
-          },
-          body: body,
-        ).timeout(const Duration(seconds: 90)));
+    try {
+      final resp = await _postWithRetry(() => http.post(
+            Uri.parse('$_baseUrl/chat/completions'),
+            headers: {
+              'Authorization': 'Bearer $_apiKey',
+              'Content-Type': 'application/json',
+            },
+            body: body,
+          ).timeout(const Duration(seconds: 12)));
 
-    if (resp.statusCode != 200) {
-      throw Exception('Dahl API error ${resp.statusCode}: ${resp.body}');
+      if (resp.statusCode != 200) {
+        throw Exception('Dahl API error ${resp.statusCode}: ${resp.body}');
+      }
+
+      final data = jsonDecode(utf8.decode(resp.bodyBytes));
+      final content = data['choices'][0]['message']['content'] as String? ?? '';
+      return _parseResult(content);
+    } catch (e) {
+      debugPrint('DahlService offline/error fallback -> ExpertEngine: $e');
+      return ExpertEngine.identify(
+        symptoms: symptoms,
+        age: age,
+        gender: gender,
+        allergyHistory: allergyHistory,
+        triggers: triggers,
+        photoNote: photoNote,
+        visionPredictions: visionPredictions,
+      );
     }
-
-    final data = jsonDecode(utf8.decode(resp.bodyBytes));
-    final content = data['choices'][0]['message']['content'] as String? ?? '';
-    return _parseResult(content);
   }
 
-  /// Retry 3x dengan delay — lawan jaringan yang suka gagal.
-  /// Kalau respon 200 tapi isinya gak ada JSON valid (FormatException),
-  /// tetap di-retry — model kadang nge-output sampah, coba lagi sukses.
+  /// Retry cepat 2x untuk jaringan tidak stabil; fail-fast tanpa retry saat SocketException (offline).
   Future<http.Response> _postWithRetry(
       Future<http.Response> Function() fn) async {
     Object? lastErr;
-    for (var i = 0; i < 3; i++) {
+    for (var i = 0; i < 2; i++) {
       try {
         final r = await fn();
         if (r.statusCode == 200) return r;
-        lastErr = Exception('HTTP ${r.statusCode}: ${r.body}');
+        lastErr = Exception('HTTP ${r.statusCode}: ${respBodySnippet(r.body)}');
+      } on SocketException catch (e) {
+        // Jelas offline / DNS gagal — jangan buang waktu retry
+        debugPrint('Dahl fail-fast offline (SocketException): $e');
+        rethrow;
       } catch (e) {
         lastErr = e;
         debugPrint('Dahl attempt ${i + 1} failed: $e');
       }
-      await Future.delayed(Duration(seconds: 2 * (i + 1)));
+      if (i == 0) {
+        await Future.delayed(const Duration(seconds: 1));
+      }
     }
     throw lastErr ?? Exception('Dahl request failed');
   }
+
+  static String respBodySnippet(String body) =>
+      body.length > 200 ? '${body.substring(0, 200)}...' : body;
 
   /// Buang blok reasoning, lalu ekstrak objek JSON yang VALID.
   /// Model kadang nge-echo contoh dari prompt — jadi jangan regex greedy;
@@ -175,11 +206,13 @@ class IdentificationResult {
   final List<AllergyProb> results;
   final String advice;
   final String severity;
+  final String engine; // 'dahl_ai' | 'offline_expert'
 
   IdentificationResult({
     required this.results,
     required this.advice,
     this.severity = 'ringan',
+    this.engine = 'dahl_ai',
   });
 
   factory IdentificationResult.fromJson(Map<String, dynamic> json) {
@@ -191,6 +224,7 @@ class IdentificationResult {
       results: list,
       advice: json['advice'] as String? ?? 'Konsultasikan dengan dokter.',
       severity: json['severity'] as String? ?? 'ringan',
+      engine: json['engine'] as String? ?? 'dahl_ai',
     );
   }
 }

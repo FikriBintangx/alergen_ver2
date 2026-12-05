@@ -1,0 +1,62 @@
+id,nama_bahan_inci,alias_label_ocr,fungsi_kosmetik,kategori_risiko,skor_risiko,jenis_kulit_rentan,alternatif_aman
+S01,Fragrance / Parfum,"fragrance, parfum, aroma, scent, perfume",Pewangi,Alergen Kontak Utama,5,"Sensitif, Eksim, Rosacea",Produk berlabel Fragrance-Free
+S02,Methylisothiazolinone (MI),"methylisothiazolinone, MI, kathon",Pengawet,Alergen Kontak Utama,5,Semua kulit sensitif / DCA,"Phenoxyethanol (kadar aman), Ethylhexylglycerin"
+S03,Methylchloroisothiazolinone (MCI),"methylchloroisothiazolinone, MCI, kathon cg",Pengawet,Alergen Kontak Utama,5,Semua kulit sensitif / DCA,"Potassium Sorbate, Sodium Benzoate"
+S04,Linalool,linalool,Komponen Pewangi (Oksidatif),Alergen Kontak,4,"Sensitif, Eksim",Formulasi bebas essential oil
+S05,Limonene,"limonene, d-limonene",Komponen Pewangi (Sitrus),Alergen Kontak,4,"Sensitif, Eksim",Formulasi bebas citrus oil
+S06,Citronellol,citronellol,Komponen Pewangi,Alergen Kontak,4,"Sensitif, Eksim",Fragrance-free moisturizer
+S07,Geraniol,geraniol,Komponen Pewangi,Alergen Kontak,4,"Sensitif, Eksim",Fragrance-free skincare
+S08,Eugenol,"eugenol, isoeugenol",Komponen Pewangi (Cengkeh),Alergen Kontak,5,"Sensitif, DCA",Hindari minyak cengkeh/rempah
+S09,Cinnamal / Cinnamyl Alcohol,"cinnamal, cinnamyl alcohol, cinnamic aldehyde",Komponen Pewangi (Kayu Manis),Alergen Kontak,5,"Sensitif, DCA",Fragrance-free skincare
+S10,Balsam of Peru,"myroxylon pereirae, balsam of peru, peru balsam",Pewangi / Resinous,Alergen Kontak Utama,5,"Sensitif, DCA","Petrolatum murni, Squalane"
+S11,Essential Oil Peppermint / Menthol,"mentha piperita, peppermint oil, menthol, eucalyptus",Sensasi Dingin / Pewangi,Iritan & Alergen,4,"Sensitif, Rosacea, Eksim","Centella Asiatica, Panthenol"
+S12,Essential Oil Lavender,"lavandula angustifolia, lavender oil",Pewangi Alami,Alergen Kontak,4,"Sensitif, Eksim","Bisabolol, Allantoin"
+S13,Essential Oil Tea Tree,"melaleuca alternifolia, tea tree oil",Antimikroba Jerawat,Alergen Kontak (jika teroksidasi),4,"Sensitif, Eksim","Niacinamide, Azelaic Acid"
+S14,Citrus Essential Oils (Bergamot/Lemon),"citrus bergamia, citrus limon, bergamot oil, orange peel oil",Pewangi / Pencerah,Fototoksik & Alergen,5,"Sensitif, Fotodermatitis",Vitamin C derivatif lembut (SAP/MAP)
+S15,DMDM Hydantoin,dmdm hydantoin,Pengawet (Formaldehyde Releaser),Alergen Kontak,5,"Sensitif, DCA","Phenoxyethanol, Caprylyl Glycol"
+S16,Imidazolidinyl / Diazolidinyl Urea,"imidazolidinyl urea, diazolidinyl urea",Pengawet (Formaldehyde Releaser),Alergen Kontak,5,"Sensitif, DCA",Ethylhexylglycerin
+S17,Quaternium-15,quaternium-15,Pengawet (Formaldehyde Releaser),Alergen Kontak Utama,5,"Sensitif, DCA",Pengawet non-formaldehyde
+S18,Sodium Lauryl Sulfate (SLS),"sodium lauryl sulfate, sls",Surfaktan Pembersih,Iritan Kuat (DKI),4,"Kering, Eksim, Sensitif","Coco-Glucoside, Sodium Cocoyl Isethionate"
+S19,Sodium Laureth Sulfate (SLES),"sodium laureth sulfate, sles",Surfaktan Pembersih,Iritan Sedang,3,"Eksim, Sangat Kering","Decyl Glucoside, Lauryl Glucoside"
+S20,Cocamidopropyl Betaine (CAPB),cocamidopropyl betaine,Surfaktan Sekunder,Alergen Kontak,3,"Sensitif, Kelopak Mata","Polyglyceryl-4 Laurate, Amino acid cleanser"
+S21,Alcohol Denat / SD Alcohol,"alcohol denat, sd alcohol, ethanol, isopropyl alcohol",Pelarut / Penyerap Cepat,Iritan / Pengering Barrier,4,"Kering, Eksim, Rosacea","Glycerin, Butylene Glycol"
+S22,Witch Hazel (Distilasi Alkohol),"hamamelis virginiana, witch hazel",Astringent / Toner,Iritan (Tannin/Alkohol),3,"Kering, Rosacea, Sensitif","Centella Asiatica, Mugwort, Green Tea"
+S23,Parabens (Methyl/Propyl/Butylparaben),"methylparaben, propylparaben, butylparaben, ethylparaben",Pengawet,Alergen Kontak (Rendah-Sedang),3,Kulit Rusak / Eksim Terbuka,"Caprylyl Glycol, Pentylene Glycol"
+S24,Propylene Glycol,propylene glycol,Humektan / Pelarut,Iritan & Alergen,3,"Eksim, Sensitif","Glycerin, Propanediol, Butylene Glycol"
+S25,Lanolin / Wool Alcohol,"lanolin, wool alcohol, lanolin alcohol, acetylated lanolin",Emolien / Pelembap,Alergen Kontak,4,"Eksim, Sensitif","Shea Butter, Squalane, Petrolatum"
+S26,p-Phenylenediamine (PPD),"p-phenylenediamine, ppd, phenylenediamine",Pewarna Rambut / Henna Hitam,Alergen Kontak Berat,5,Semua kulit (risiko bengkak wajah),Pewarna rambut bebas PPD / henna murni
+S27,Oxybenzone (Benzophenone-3),"oxybenzone, benzophenone-3",UV Filter Kimia,Alergen Foto-Kontak,4,"Sensitif, Fotodermatitis","Zinc Oxide, Titanium Dioxide (Mineral)"
+S28,Avobenzone,"avobenzone, butyl methoxydibenzoylmethane",UV Filter Kimia,Iritan Mata / Foto-Alergen,3,"Sensitif, Area Mata","Zinc Oxide, Tinosorb S/M"
+S29,Octocrylene,octocrylene,UV Filter Kimia,Alergen Kontak,3,"Sensitif, Anak-anak","Zinc Oxide, Titanium Dioxide"
+S30,Retinol / Tretinoin / Retinoids,"retinol, tretinoin, retinaldehyde, adapalene, retinyl palmitate",Anti-Aging / Jerawat,Iritan Kuat (Retinoid Burn),4,"Sensitif, Eksim, Rosacea, Hamil","Bakuchiol, Peptide, Niacinamide"
+S31,Glycolic Acid (AHA),glycolic acid,Eksfolian Kimia,Iritan (Over-exfoliation),3,"Sensitif, Rosacea, Barrier Rusak","PHA (Gluconolactone), Mandelic Acid"
+S32,Salicylic Acid (BHA),"salicylic acid, beta hydroxy acid",Eksfolian Pori / Jerawat,Iritan (jika tinggi) / Alergi Aspirin,3,"Sangat Kering, Alergi Salisilat","LHA, Niacinamide, Azelaic Acid"
+S33,Benzoyl Peroxide,benzoyl peroxide,Antibakteri Jerawat,Iritan & Alergen Kontak,4,"Sensitif, Kering","Azelaic Acid, Sulfur lembut"
+S34,Hydroquinone,hydroquinone,Pencerah Flek (Obat Keras),Iritan / Okronosis,5,Sensitif (Wajib Resep Dokter),"Tranexamic Acid, Alpha Arbutin, Azelaic Acid"
+S35,Merkuri (Ilegal / Berbahaya),"mercury, merkuri, mercurous chloride, ammoniated mercury",Pemutih Ilegal (Dilarang BPOM),Toksik & Alergen Berat,5,BERBAHAYA UNTUK SEMUA KULIT,HENTIKAN SEGERA; pakai produk berizin BPOM
+S36,Steroid Topikal Tanpa Resep,"clobetasol, betamethasone, hydrocortisone, triamcinolone",Anti-inflamasi (Obat Keras),Atrofi Kulit / Steroid Acne,5,Wajah (TSW jika disalahgunakan),Gunakan HANYA sesuai resep dokter
+S37,Coconut Oil (Cocos Nucifera),"cocos nucifera, coconut oil",Emolien,Komedogenik Tinggi,3,"Berminyak, Acne-Prone","Squalane, Jojoba Oil, Sunflower Seed Oil"
+S38,Isopropyl Myristate,isopropyl myristate,Emolien / Pelarut,Komedogenik Tinggi,3,"Acne-Prone, Berminyak",Caprylic/Capric Triglyceride
+S39,Cocoa Butter,"theobroma cacao seed butter, cocoa butter",Emolien Berat,Komedogenik,3,Acne-Prone (Wajah),"Shea Butter (non-comedogenic), Ceramide"
+S40,Algae Extract / Carrageenan,"algae extract, carrageenan, laminaria",Humektan / Pengental,Komedogenik (sebagian),2,Acne-Prone,"Hyaluronic Acid, Glycerin"
+S41,BHT / BHA (Butylated Hydroxytoluene),"bht, bha, butylated hydroxytoluene, butylated hydroxyanisole",Antioksidan / Pengawet,Alergen Kontak (Jarang),3,"Sensitif, DCA",Tocopherol (Vitamin E)
+S42,Propolis / Beeswax,"propolis, cera alba, beeswax",Penutrisi / Emolien,Alergen Kontak (Alergi Lebah),3,Alergi Produk Lebah / Sensitif,"Candelilla Wax, Ceramide, Squalane"
+S43,Rosin / Colophony,"colophony, rosin, abietic acid",Perekat (Maskara/Waxing),Alergen Kontak Utama,4,"Sensitif, Area Mata",Kosmetik bebas rosin
+S44,Nickel / Cobalt (Kontaminan Pigmen),"nickel, cobalt, ci 77499 (trace)",Kontaminan Logam / Pigmen,Alergen Kontak Utama,4,Alergi Logam / Kelopak Mata,Kosmetik tested nickel-free
+S45,Sodium Sulfite / Metabisulfite,"sodium sulfite, sodium metabisulfite",Antioksidan / Pewarna Rambut,Alergen Kontak,4,"Sensitif, Asma Sulfit","Tocopherol, Ascorbyl Palmitate"
+S46,Phenoxyethanol,"phenoxyethanol, 2-phenoxyethanol",Pengawet,Iritan / Alergen Ringan,3,"Sangat Sensitif, Eksim, Bayi","Ethylhexylglycerin, 1,2-Hexanediol"
+S47,Chlorphenesin,chlorphenesin,Pengawet Antimikroba,Iritan / Alergen Kontak,3,"Sensitif, Dermatitis Kontak","Caprylyl Glycol, Pentylene Glycol"
+S48,Benzyl Alcohol,benzyl alcohol,Pengawet / Pelarut Pewangi,Alergen Pewangi (EU 26),3,"Sensitif, Alergi Parfum","Pentylene Glycol, Propanediol"
+S49,Benzyl Salicylate,benzyl salicylate,Pewangi / UV Absorber,Alergen Pewangi (EU 26),4,"Alergi Parfum, Dermatitis Kontak",Formula Fragrance-Free
+S50,Hydroxycitronellal,hydroxycitronellal,Pewangi Sintetis,Alergen Pewangi (EU 26),4,"Alergi Parfum, Eksim",Formula Fragrance-Free
+S51,Coumarin,coumarin,Pewangi,Alergen Pewangi (EU 26),3,"Alergi Parfum, Sensitif",Formula Fragrance-Free
+S52,Isoeugenol,isoeugenol,Pewangi Rempah,Alergen Kontak Kuat,5,"Alergi Parfum, Dermatitis Kontak",Formula Fragrance-Free
+S53,Octinoxate (Ethylhexyl Methoxycinnamate),"octinoxate, ethylhexyl methoxycinnamate, octyl methoxycinnamate",Filter UV Kimia,Fotoalergen / Iritan,4,"Sensitif, Rosacea, Melasma","Zinc Oxide, Titanium Dioxide, Tinosorb S"
+S54,Homosalate,homosalate,Filter UV Kimia,Iritan Mata & Kulit,3,"Sensitif, Area Mata","Zinc Oxide, Uvinul A Plus"
+S55,Octisalate (Ethylhexyl Salicylate),"octisalate, ethylhexyl salicylate",Filter UV Kimia,Iritan Ringan / Alergen Salisilat,3,"Alergi Aspirin/Salisilat, Sensitif","Zinc Oxide, Titanium Dioxide"
+S56,Triclosan,triclosan,Antibakteri Sabun/Pasta Gigi,Iritan / Alergen Kontak,4,"Sensitif, Eksim, Barrier Rusak",Sabun lembut bebas antibakteri keras
+S57,Formaldehyde / Formalin,"formaldehyde, formalin, methylene glycol",Pengawet / Pelurus Rambut,Alergen Kontak Sangat Kuat,5,"Semua Jenis Kulit, Dermatitis Kontak",Pengawet bebas formaldehida (Caprylyl Glycol)
+S58,Sodium Benzoate (Topikal),sodium benzoate,Pengawet,Iritan / Urtikaria Kontak,3,"Rosacea, Biduran, Sensitif","1,2-Hexanediol, Leuconostoc Ferment"
+S59,Potassium Sorbate (Topikal),"potassium sorbate, sorbic acid",Pengawet,Iritan / Flushing Ringan,3,"Sensitif, Rosacea","1,2-Hexanediol, Ethylhexylglycerin"
+S60,Cetyl / Stearyl Alcohol,"cetyl alcohol, stearyl alcohol, cetearyl alcohol",Emulsifier / Emolien,Komedogenik / Alergen Jarang,2,"Acne-Prone, Fungal Acne","Squalane, Glycerin, Panthenol"
+S61,Mineral Oil / Petrolatum,"mineral oil, paraffinum liquidum, petrolatum",Oklusif Berat,Komedogenik / Perangkap Panas,2,"Acne-Prone, Biang Keringat","Squalane, Dimethicone ringan, Ceramide"

@@ -1,10 +1,31 @@
 {
+  "metadata": {
+    "version": "2.0.0-master-dataset",
+    "sources": [
+      "PERDOSKI",
+      "European Baseline Series (EBS)",
+      "North American Contact Dermatitis Group (NACDG)",
+      "American Academy of Dermatology (AAD)",
+      "DermNet NZ",
+      "World Allergy Organization (WAO)",
+      "BPOM 14 Alergen Wajib"
+    ]
+  },
   "allergen_types": [
     {
       "id": "kontak",
       "name": "Alergi Kontak",
       "description": "Reaksi kulit akibat sentuhan langsung dengan zat tertentu. Muncul di area yang bersentuhan dengan pemicu, biasanya 24-72 jam setelah paparan.",
-      "common_triggers": ["nikel (logam)", "lateks", "parfum", "deterjen", "logam", "kosmetik", "pewarna tekstil", "semen"],
+      "common_triggers": [
+        "nikel (logam)",
+        "lateks",
+        "parfum",
+        "deterjen",
+        "logam",
+        "kosmetik",
+        "pewarna tekstil",
+        "semen"
+      ],
       "symptoms_detail": "Ruam merah, gatal, kulit kering/pecah-pecah, lepuh kecil, kadang bengkak di area kontak.",
       "mitigation": [
         "Identifikasi dan hindari pemicu (tes tambal kulit / patch test ke dokter kulit)",
@@ -19,7 +40,21 @@
       "id": "makanan",
       "name": "Alergi Makanan",
       "description": "Reaksi sistem imun terhadap protein makanan tertentu. Reaksi bisa cepat (menit-jam) dan bervariasi dari ringan sampai anafilaksis.",
-      "common_triggers": ["seafood (udang, kepiting, ikan)", "telur", "susu sapi", "kacang tanah", "kacang pohon (almond, mete)", "gandum", "kedelai", "seledri", "mustard", "bijan", "sulfit", "lupin", "molluska"],
+      "common_triggers": [
+        "seafood (udang, kepiting, ikan)",
+        "telur",
+        "susu sapi",
+        "kacang tanah",
+        "kacang pohon (almond, mete)",
+        "gandum",
+        "kedelai",
+        "seledri",
+        "mustard",
+        "bijan",
+        "sulfit",
+        "lupin",
+        "molluska"
+      ],
       "symptoms_detail": "Gatal/bibir bengkak, biduran (urtikaria), mual-muntah, diare, sesak napas, pada kasus berat anafilaksis.",
       "mitigation": [
         "Hindari makanan pemicu — baca label kemasan (wajib sesuai BPOM: 14 alergen wajib dicantumkan)",
@@ -34,7 +69,13 @@
       "id": "debu",
       "name": "Alergi Debu (Rinitis Alergik)",
       "description": "Reaksi terhadap tungau debu rumah (Dermatophagoides) — sebenarnya alergi terhadap protein dalam kotoran tungau, bukan debunya sendiri.",
-      "common_triggers": ["tungau debu", "bulu hewan (epitel kucing/anjing)", "kecoak", "jamur", "pollen"],
+      "common_triggers": [
+        "tungau debu",
+        "bulu hewan (epitel kucing/anjing)",
+        "kecoak",
+        "jamur",
+        "pollen"
+      ],
       "symptoms_detail": "Bersin beruntun pagi hari, hidung tersumbat/berair bening, mata gatal-berair, kadang batuk/asma.",
       "mitigation": [
         "Cuci sprei/sarung bantal minimal 1 minggu sekali dengan air ≥60°C",
@@ -50,7 +91,14 @@
       "id": "obat",
       "name": "Alergi Obat",
       "description": "Reaksi imun terhadap obat tertentu. Bisa berupa reaksi kulit ringan sampai reaksi berat (SJS/TEN, anafilaksis).",
-      "common_triggers": ["penisilin & derivatnya", "sefalosporin", "aspirin/NSAID", "sulfonamida", "antikonvulsan", "obat anestesi"],
+      "common_triggers": [
+        "penisilin & derivatnya",
+        "sefalosporin",
+        "aspirin/NSAID",
+        "sulfonamida",
+        "antikonvulsan",
+        "obat anestesi"
+      ],
       "symptoms_detail": "Biduran, ruam makulopapular, gatal — atau berat: kulit mengelupas lebar (SJS/TEN), bengkak wajah-tenggorokan, syok.",
       "mitigation": [
         "Catat nama obat yang menimbulkan reaksi & informasikan selalu ke dokter/petugas kesehatan",
@@ -63,32 +111,2352 @@
     }
   ],
   "symptoms": [
-    {"id": "ruam", "label": "Ruam kulit"},
-    {"id": "gatal", "label": "Gatal"},
-    {"id": "bersin", "label": "Bersin"},
-    {"id": "hidung_tersumbat", "label": "Hidung tersumbat"},
-    {"id": "mata_berair", "label": "Mata berair / gatal"},
-    {"id": "sesak", "label": "Sesak napas"},
-    {"id": "sakit_perut", "label": "Sakit perut"},
-    {"id": "mual", "label": "Mual / muntah"},
-    {"id": "bengkak", "label": "Pembengkakan"},
-    {"id": "pusing", "label": "Pusing / lemas"}
+    {
+      "id": "ruam",
+      "label": "Ruam kulit"
+    },
+    {
+      "id": "gatal",
+      "label": "Gatal"
+    },
+    {
+      "id": "bersin",
+      "label": "Bersin"
+    },
+    {
+      "id": "hidung_tersumbat",
+      "label": "Hidung tersumbat"
+    },
+    {
+      "id": "mata_berair",
+      "label": "Mata berair / gatal"
+    },
+    {
+      "id": "sesak",
+      "label": "Sesak napas"
+    },
+    {
+      "id": "sakit_perut",
+      "label": "Sakit perut"
+    },
+    {
+      "id": "mual",
+      "label": "Mual / muntah"
+    },
+    {
+      "id": "bengkak",
+      "label": "Pembengkakan"
+    },
+    {
+      "id": "pusing",
+      "label": "Pusing / lemas"
+    }
   ],
   "bpom_14_allergens": [
-    {"id": "gluten", "label": "Biji-bijian mengandung gluten (gandum, barley, rye, oat, spelt)", "synonyms": ["gandum", "wheat", "barley", "rye", "oat", "tepung terigu", "gluten", "spelt", "emmer"]},
-    {"id": "krustasea", "label": "Krustasea (udang, lobster, kepiting, krill)", "synonyms": ["udang", "shrimp", "kepiting", "crab", "lobster", "krustasea", "crustacean", "krill", "vannamei", "windu"]},
-    {"id": "telur", "label": "Telur", "synonyms": ["telur", "egg", "ovalbumin", "albumin", "lisozim", "lysozyme", "mayonnaise", "mayones", "meringue"]},
-    {"id": "ikan", "label": "Ikan", "synonyms": ["ikan", "fish", "tuna", "salmon", "makarel", "teri", "nila", "lele", "patin", "kakap"]},
-    {"id": "kacang_tanah", "label": "Kacang tanah", "synonyms": ["kacang tanah", "peanut", "arachis", "groundnut", "butter kacang", "petis", "sate"]},
-    {"id": "kedelai", "label": "Kedelai", "synonyms": ["kedelai", "soy", "soya", "soybean", "tahu", "tempe", "kecap", "lecithin kedelai", "soy lecithin", "edamame"]},
-    {"id": "susu", "label": "Susu (termasuk laktosa, casein)", "synonyms": ["susu", "milk", "laktosa", "lactose", "casein", "kasein", "whey", "butter", "mentega", "keju", "cheese", "skim", "yogurt"]},
-    {"id": "kacang_pohon", "label": "Kacang pohon (almond, mete, walnut)", "synonyms": ["almond", "mete", "walnut", "kemiri", "pistachio", "hazelnut", "pecan", "macadamia", "kacang pohon", "tree nut"]},
-    {"id": "seledri", "label": "Seledri", "synonyms": ["seledri", "celery", "daun seledri"]},
-    {"id": "mustard", "label": "Mustard / sawi", "synonyms": ["mustard", "sawi", "biji mustard"]},
-    {"id": "bijan", "label": "Bijan / wijen", "synonyms": ["bijan", "wijen", "sesame", "tahini"]},
-    {"id": "sulfit", "label": "Sulfit & sulfit (>10 mg/kg)", "synonyms": ["sulfit", "sulfite", "sulfur dioxide", "sulphur", "metabisulfit", "E220", "E221", "E222", "E223", "E224"]},
-    {"id": "lupin", "label": "Lupin", "synonyms": ["lupin", "lupine", "tepung lupin"]},
-    {"id": "molluska", "label": "Molluska (kerang, tiram, siput, cumi)", "synonyms": ["kerang", "tiram", "cumi", "sotong", "siput", "oyster", "mussel", "clam", "scallop", "molluska", "mollusk"]}
+    {
+      "id": "gluten",
+      "label": "Biji-bijian mengandung gluten (gandum, barley, rye, oat, spelt)",
+      "synonyms": [
+        "gandum",
+        "wheat",
+        "barley",
+        "rye",
+        "oat",
+        "tepung terigu",
+        "gluten",
+        "spelt",
+        "emmer"
+      ]
+    },
+    {
+      "id": "krustasea",
+      "label": "Krustasea (udang, lobster, kepiting, krill)",
+      "synonyms": [
+        "udang",
+        "shrimp",
+        "kepiting",
+        "crab",
+        "lobster",
+        "krustasea",
+        "crustacean",
+        "krill",
+        "vannamei",
+        "windu"
+      ]
+    },
+    {
+      "id": "telur",
+      "label": "Telur",
+      "synonyms": [
+        "telur",
+        "egg",
+        "ovalbumin",
+        "albumin",
+        "lisozim",
+        "lysozyme",
+        "mayonnaise",
+        "mayones",
+        "meringue"
+      ]
+    },
+    {
+      "id": "ikan",
+      "label": "Ikan",
+      "synonyms": [
+        "ikan",
+        "fish",
+        "tuna",
+        "salmon",
+        "makarel",
+        "teri",
+        "nila",
+        "lele",
+        "patin",
+        "kakap"
+      ]
+    },
+    {
+      "id": "kacang_tanah",
+      "label": "Kacang tanah",
+      "synonyms": [
+        "kacang tanah",
+        "peanut",
+        "arachis",
+        "groundnut",
+        "butter kacang",
+        "petis",
+        "sate"
+      ]
+    },
+    {
+      "id": "kedelai",
+      "label": "Kedelai",
+      "synonyms": [
+        "kedelai",
+        "soy",
+        "soya",
+        "soybean",
+        "tahu",
+        "tempe",
+        "kecap",
+        "lecithin kedelai",
+        "soy lecithin",
+        "edamame"
+      ]
+    },
+    {
+      "id": "susu",
+      "label": "Susu (termasuk laktosa, casein)",
+      "synonyms": [
+        "susu",
+        "milk",
+        "laktosa",
+        "lactose",
+        "casein",
+        "kasein",
+        "whey",
+        "butter",
+        "mentega",
+        "keju",
+        "cheese",
+        "skim",
+        "yogurt"
+      ]
+    },
+    {
+      "id": "kacang_pohon",
+      "label": "Kacang pohon (almond, mete, walnut)",
+      "synonyms": [
+        "almond",
+        "mete",
+        "walnut",
+        "kemiri",
+        "pistachio",
+        "hazelnut",
+        "pecan",
+        "macadamia",
+        "kacang pohon",
+        "tree nut"
+      ]
+    },
+    {
+      "id": "seledri",
+      "label": "Seledri",
+      "synonyms": [
+        "seledri",
+        "celery",
+        "daun seledri"
+      ]
+    },
+    {
+      "id": "mustard",
+      "label": "Mustard / sawi",
+      "synonyms": [
+        "mustard",
+        "sawi",
+        "biji mustard"
+      ]
+    },
+    {
+      "id": "bijan",
+      "label": "Bijan / wijen",
+      "synonyms": [
+        "bijan",
+        "wijen",
+        "sesame",
+        "tahini"
+      ]
+    },
+    {
+      "id": "sulfit",
+      "label": "Sulfit & sulfit (>10 mg/kg)",
+      "synonyms": [
+        "sulfit",
+        "sulfite",
+        "sulfur dioxide",
+        "sulphur",
+        "metabisulfit",
+        "E220",
+        "E221",
+        "E222",
+        "E223",
+        "E224"
+      ]
+    },
+    {
+      "id": "lupin",
+      "label": "Lupin",
+      "synonyms": [
+        "lupin",
+        "lupine",
+        "tepung lupin"
+      ]
+    },
+    {
+      "id": "molluska",
+      "label": "Molluska (kerang, tiram, siput, cumi)",
+      "synonyms": [
+        "kerang",
+        "tiram",
+        "cumi",
+        "sotong",
+        "siput",
+        "oyster",
+        "mussel",
+        "clam",
+        "scallop",
+        "molluska",
+        "mollusk"
+      ]
+    }
+  ],
+  "skin_conditions": [
+    {
+      "id": "D01",
+      "nama_id": "Dermatitis Kontak Alergi (DCA)",
+      "nama_medis": "Allergic Contact Dermatitis",
+      "kategori": "Alergi Kulit",
+      "deskripsi": "Reaksi hipersensitivitas tipe lambat akibat sentuhan kulit dengan alergen seperti nikel, parfum, lateks, atau pengawet kosmetik.",
+      "lokasi_umum": "Area kontak langsung (wajah, leher, tangan, pergelangan, telinga)",
+      "onset_waktu": "24-72 jam setelah paparan",
+      "tingkat_keparahan": "Sedang",
+      "mitigasi": "Hentikan kontak pemicu; kompres dingin; gunakan pelembap hypoallergenic; lakukan patch test di dokter kulit.",
+      "kapan_ke_dokter": "Ruam menyebar luas, muncul lepuh bernanah, atau tidak membaik dalam 2 minggu.",
+      "referensi": "PERDOSKI / EBS / DermNet NZ"
+    },
+    {
+      "id": "D02",
+      "nama_id": "Dermatitis Kontak Iritan (DKI)",
+      "nama_medis": "Irritant Contact Dermatitis",
+      "kategori": "Iritasi Kulit",
+      "deskripsi": "Kerusakan langsung pada skin barrier akibat bahan iritan keras seperti deterjen, alkohol tinggi, SLS, atau eksfolian berlebihan.",
+      "lokasi_umum": "Tangan, jari, wajah (area terpapar produk)",
+      "onset_waktu": "Menit hingga beberapa jam",
+      "tingkat_keparahan": "Ringan-Sedang",
+      "mitigasi": "Bilas dengan air mengalir; hentikan bahan aktif keras; pakai sarung tangan saat mencuci; perbaiki barrier dengan ceramide.",
+      "kapan_ke_dokter": "Kulit pecah-pecah berdarah, perih hebat, atau tanda infeksi sekunder.",
+      "referensi": "PERDOSKI / AAD"
+    },
+    {
+      "id": "D03",
+      "nama_id": "Dermatitis Atopik (Eksim)",
+      "nama_medis": "Atopic Dermatitis",
+      "kategori": "Alergi Kronis",
+      "deskripsi": "Peradangan kulit kronis residif yang berkaitan dengan riwayat atopi (alergi/asma/rinitis) dan gangguan fungsi skin barrier.",
+      "lokasi_umum": "Lipatan siku, belakang lutut, leher, pipi (bayi/anak), tangan",
+      "onset_waktu": "Kronis kambuhan",
+      "tingkat_keparahan": "Sedang-Berat",
+      "mitigasi": "Pelembap rutin minimal 2x sehari (fragrance-free); mandi air suam-suam kuku singkat; hindari pemicu debu, keringat berlebih, dan wol.",
+      "kapan_ke_dokter": "Eksim basah/berkerak kuning (infeksi), mengganggu tidur, atau kambuh terus-menerus.",
+      "referensi": "PERDOSKI / AAD"
+    },
+    {
+      "id": "D04",
+      "nama_id": "Urtikaria Akut (Biduran)",
+      "nama_medis": "Acute Urticaria",
+      "kategori": "Alergi Akut",
+      "deskripsi": "Bentol merah/pucat menonjol sangat gatal yang berpindah-pindah tempat dan biasanya hilang dalam <24 jam per lesi (total <6 minggu).",
+      "lokasi_umum": "Seluruh tubuh, badan, lengan, tungkai",
+      "onset_waktu": "Menit hingga 2 jam setelah paparan",
+      "tingkat_keparahan": "Sedang-Kritis",
+      "mitigasi": "Identifikasi & hindari pemicu (makanan/obat/dingin); kompres dingin; antihistamin non-sedatif sesuai anjuran.",
+      "kapan_ke_dokter": "Disertai bengkak bibir/mata, sesak napas, atau pusing (SEGERA IGD).",
+      "referensi": "WAO / PERDOSKI"
+    },
+    {
+      "id": "D05",
+      "nama_id": "Urtikaria Kronis Spontan",
+      "nama_medis": "Chronic Spontaneous Urticaria",
+      "kategori": "Alergi Kronis",
+      "deskripsi": "Biduran berulang hampir setiap hari selama lebih dari 6 minggu tanpa pemicu eksternal tunggal yang jelas.",
+      "lokasi_umum": "Seluruh tubuh",
+      "onset_waktu": "Berulang > 6 minggu",
+      "tingkat_keparahan": "Sedang",
+      "mitigasi": "Catat buku harian gejala (symptom diary); hindari NSAID dan stres pemicu; konsultasi dokter kulit/alergi untuk terapi bertahap.",
+      "kapan_ke_dokter": "Berlangsung > 6 minggu atau mengganggu aktivitas/tidur harian.",
+      "referensi": "WAO Guidelines"
+    },
+    {
+      "id": "D06",
+      "nama_id": "Angioedema",
+      "nama_medis": "Angioedema",
+      "kategori": "Alergi Darurat",
+      "deskripsi": "Pembengkakan jaringan di bawah kulit (dermis dalam/subkutan), paling sering di kelopak mata, bibir, wajah, atau lidah.",
+      "lokasi_umum": "Bibir, kelopak mata, wajah, lidah, tenggorokan",
+      "onset_waktu": "Menit hingga beberapa jam",
+      "tingkat_keparahan": "Kritis",
+      "mitigasi": "Pantau jalan napas ketat; hindari pemicu makanan/obat (ACE-inhibitor/NSAID); siapkan akses IGD.",
+      "kapan_ke_dokter": "SEGERA IGD jika mengenai lidah, tenggorokan, suara serak, atau sesak napas.",
+      "referensi": "WAO / DermNet NZ"
+    },
+    {
+      "id": "D07",
+      "nama_id": "Alergi Makanan Manifestasi Kulit",
+      "nama_medis": "Food Allergy (Cutaneous)",
+      "kategori": "Alergi Makanan",
+      "deskripsi": "Reaksi imun IgE terhadap protein makanan (seafood, kacang, telur, susu, gandum) yang memicu biduran, gatal mulut, atau flare eksim.",
+      "lokasi_umum": "Sekitar mulut, wajah, badan, seluruh tubuh",
+      "onset_waktu": "Menit hingga 2 jam pasca makan",
+      "tingkat_keparahan": "Sedang-Kritis",
+      "mitigasi": "Hindari makanan pemicu; baca label 14 alergen wajib BPOM; waspadai cross-contamination; bawa epinefrin jika ada riwayat anafilaksis.",
+      "kapan_ke_dokter": "Gejala sistemik (sesak, muntah hebat, pusing) -> SEGERA IGD; gejala berulang -> tes alergi.",
+      "referensi": "BPOM / WAO"
+    },
+    {
+      "id": "D08",
+      "nama_id": "Erupsi Obat Alergik",
+      "nama_medis": "Cutaneous Adverse Drug Reaction",
+      "kategori": "Alergi Obat",
+      "deskripsi": "Ruam makulopapular merah menyebar simetris atau biduran akibat reaksi imun terhadap obat (antibiotik beta-laktam, NSAID, sulfa).",
+      "lokasi_umum": "Batang tubuh menyebar ke lengan dan tungkai",
+      "onset_waktu": "1-14 hari setelah konsumsi obat",
+      "tingkat_keparahan": "Sedang-Berat",
+      "mitigasi": "Catat nama obat pemicu; konsultasikan penghentian/penggantian obat ke dokter; miliki kartu alergi obat.",
+      "kapan_ke_dokter": "Disertai demam tinggi, nyeri kulit, sariawan mata/mulut, atau kulit melepuh -> SEGERA IGD.",
+      "referensi": "PERDOSKI / DermNet NZ"
+    },
+    {
+      "id": "D09",
+      "nama_id": "Sindrom Stevens-Johnson / TEN",
+      "nama_medis": "SJS / Toxic Epidermal Necrolysis",
+      "kategori": "Darurat Kulit",
+      "deskripsi": "Reaksi mukokutan berat mengancam jiwa (sering akibat obat) ditandai kulit melepuh luas mengelupas seperti luka bakar dan erosi mukosa.",
+      "lokasi_umum": "Seluruh tubuh, bibir, mulut, mata, genital",
+      "onset_waktu": "1-3 minggu pasca obat baru",
+      "tingkat_keparahan": "Kritis",
+      "mitigasi": "JANGAN obati sendiri; hentikan obat tersangka hanya di bawah pengawasan medis; rawat inap darurat.",
+      "kapan_ke_dokter": "DARURAT MEDIS — SEGERA KE IGD RUMAH SAKIT.",
+      "referensi": "PERDOSKI / AAD"
+    },
+    {
+      "id": "D10",
+      "nama_id": "Alergi Logam (Nikel/Kobalt)",
+      "nama_medis": "Nickel Contact Allergy",
+      "kategori": "Alergi Kulit",
+      "deskripsi": "Bentuk tersering Dermatitis Kontak Alergi akibat ion nikel pada perhiasan imitasi, jam tangan, gesper, atau kancing celana.",
+      "lokasi_umum": "Cuping telinga, leher, pergelangan tangan, perut (pusar)",
+      "onset_waktu": "24-72 jam setelah kontak",
+      "tingkat_keparahan": "Ringan-Sedang",
+      "mitigasi": "Ganti aksesori ke titanium, emas murni, atau surgical steel; lapisi kancing logam dengan kuteks bening/kain.",
+      "kapan_ke_dokter": "Luka basah bernanah atau ruam tidak mereda setelah kontak dihentikan.",
+      "referensi": "EBS / NACDG"
+    },
+    {
+      "id": "D11",
+      "nama_id": "Alergi Skincare / Kosmetik",
+      "nama_medis": "Cosmetic Contact Dermatitis",
+      "kategori": "Alergi Skincare",
+      "deskripsi": "Reaksi alergi atau iritasi wajah akibat pewangi (fragrance), pengawet (MI/MCI, paraben), essential oil, atau bahan aktif kuat.",
+      "lokasi_umum": "Wajah, kelopak mata, leher, garis rambut",
+      "onset_waktu": "Jam hingga 72 jam",
+      "tingkat_keparahan": "Ringan-Sedang",
+      "mitigasi": "Hentikan semua produk baru (back to basic: gentle cleanser + moisturizer + sunscreen mineral); lakukan patch test di lengan dalam.",
+      "kapan_ke_dokter": "Wajah bengkak berat, kelopak mata menutup, atau ruam bernanah.",
+      "referensi": "NACDG / AAD"
+    },
+    {
+      "id": "D12",
+      "nama_id": "Alergi Lateks",
+      "nama_medis": "Latex Allergy",
+      "kategori": "Alergi Kulit",
+      "deskripsi": "Reaksi terhadap protein karet alam (sarung tangan medis, balon, karet pakaian), bisa berupa ruam kontak hingga reaksi cepat IgE.",
+      "lokasi_umum": "Tangan, pergelangan, area kontak karet",
+      "onset_waktu": "Menit (IgE) atau 24-48 jam (DCA)",
+      "tingkat_keparahan": "Sedang-Kritis",
+      "mitigasi": "Gunakan sarung tangan nitril/vinil bebas lateks; waspadai cross-reactivity buah (pisang, alpukat, kiwi).",
+      "kapan_ke_dokter": "Muncul biduran luas, bersin berat, atau sesak napas saat terpapar lateks.",
+      "referensi": "WAO / DermNet NZ"
+    },
+    {
+      "id": "D13",
+      "nama_id": "Alergi Dingin",
+      "nama_medis": "Cold Urticaria",
+      "kategori": "Alergi Fisik",
+      "deskripsi": "Muncul bentol gatal, kemerahan, dan bengkak pada kulit setelah terpapar udara dingin, air dingin, atau minuman/makanan dingin.",
+      "lokasi_umum": "Area terpapar dingin (tangan, wajah, kaki) atau seluruh tubuh",
+      "onset_waktu": "2-15 menit setelah paparan dingin",
+      "tingkat_keparahan": "Ringan-Berat",
+      "mitigasi": "Gunakan pakaian hangat; hindari berenang di air dingin sendirian (risiko syok anafilaksis); mandi air hangat.",
+      "kapan_ke_dokter": "Bengkak tenggorokan setelah minum dingin atau pusing saat terpapar dingin.",
+      "referensi": "DermNet NZ / WAO"
+    },
+    {
+      "id": "D14",
+      "nama_id": "Alergi Matahari (Fotodermatitis)",
+      "nama_medis": "Polymorphic Light Eruption / Photodermatitis",
+      "kategori": "Alergi Fisik",
+      "deskripsi": "Ruam merah berbintil gatal di area kulit yang terpapar sinar UV, kadang dipicu kombinasi sinar matahari + skincare/parfum/obat.",
+      "lokasi_umum": "Wajah, leher bagian V, punggung tangan, lengan bawah",
+      "onset_waktu": "Beberapa jam hingga 2 hari pasca UV",
+      "tingkat_keparahan": "Ringan-Sedang",
+      "mitigasi": "Gunakan sunscreen broad-spectrum mineral (Zinc Oxide/Titanium Dioxide) SPF 30+; pakaian UPF; hindari parfum di area terpapar UV.",
+      "kapan_ke_dokter": "Melepuh luas, demam, atau tidak membaik dengan proteksi matahari.",
+      "referensi": "AAD / DermNet NZ"
+    },
+    {
+      "id": "D15",
+      "nama_id": "Alergi Debu & Tungau (Atopi)",
+      "nama_medis": "House Dust Mite Allergy",
+      "kategori": "Alergi Lingkungan",
+      "deskripsi": "Reaksi terhadap protein kotoran tungau debu rumah yang memicu bersin pagi hari sekaligus memperburuk gatal/flare eksim kulit.",
+      "lokasi_umum": "Saluran napas + flare kulit (wajah, lipatan tubuh)",
+      "onset_waktu": "Kronis / memburuk malam-pagi",
+      "tingkat_keparahan": "Ringan-Sedang",
+      "mitigasi": "Cuci sprei air >=60C mingguan; gunakan cover anti-tungau; vacuum HEPA; jaga kelembapan ruangan <50%.",
+      "kapan_ke_dokter": "Sesak napas/mengi (asma) atau flare eksim berat.",
+      "referensi": "WAO / PERDOSKI"
+    },
+    {
+      "id": "D16",
+      "nama_id": "Eksim Dishidrotik (Pompholyx)",
+      "nama_medis": "Dyshidrotic Eczema",
+      "kategori": "Dermatitis",
+      "deskripsi": "Lenting-lenting kecil berisi cairan bening (mirip biji tapioka) yang sangat gatal di telapak tangan, sisi jari, atau telapak kaki.",
+      "lokasi_umum": "Sisi jari tangan, telapak tangan, telapak kaki",
+      "onset_waktu": "Akut kambuhan (2-3 minggu)",
+      "tingkat_keparahan": "Sedang",
+      "mitigasi": "Kompres dingin; hindari memecahkan lenting; pakai sarung tangan katun di dalam sarung tangan karet; kelola stres & keringat.",
+      "kapan_ke_dokter": "Lenting bernanah, nyeri berdenyut, atau mengganggu aktivitas tangan/kaki.",
+      "referensi": "AAD / DermNet NZ"
+    },
+    {
+      "id": "D17",
+      "nama_id": "Dermatitis Seboroik",
+      "nama_medis": "Seborrheic Dermatitis",
+      "kategori": "Dermatitis",
+      "deskripsi": "Kulit kemerahan berminyak dengan sisik kekuningan/ketombe membandel di area kaya kelenjar minyak (terkait jamur Malassezia).",
+      "lokasi_umum": "Kulit kepala, alis, lipatan hidung, belakang telinga, dada",
+      "onset_waktu": "Kronis kambuhan",
+      "tingkat_keparahan": "Ringan-Sedang",
+      "mitigasi": "Gunakan sampo antijamur (ketoconazole/zinc pyrithione/selenium sulfide); hindari skincare berminyak berat; kelola stres.",
+      "kapan_ke_dokter": "Sisik tebal meradang luas, rambut rontok, atau tidak membaik dengan sampo OTC.",
+      "referensi": "PERDOSKI / AAD"
+    },
+    {
+      "id": "D18",
+      "nama_id": "Dermatitis Numularis",
+      "nama_medis": "Nummular Eczema",
+      "kategori": "Dermatitis",
+      "deskripsi": "Bercak merah berbentuk bulat seperti koin yang sangat gatal, bisa basah berkerak atau kering bersisik.",
+      "lokasi_umum": "Tungkai bawah, lengan, punggung tangan",
+      "onset_waktu": "Subakut hingga kronis",
+      "tingkat_keparahan": "Sedang",
+      "mitigasi": "Hidrasi kulit intensif dengan salep/krim tebal; hindari mandi air panas & sabun keras; cegah garukan.",
+      "kapan_ke_dokter": "Bercak bernanah/infeksi atau menyebar luas.",
+      "referensi": "AAD / DermNet NZ"
+    },
+    {
+      "id": "D19",
+      "nama_id": "Prurigo Nodularis",
+      "nama_medis": "Prurigo Nodularis",
+      "kategori": "Dermatitis Kronis",
+      "deskripsi": "Benjolan keras sangat gatal akibat siklus gatal-garuk kronis yang berlangsung lama.",
+      "lokasi_umum": "Lengan luar, tungkai, punggung atas",
+      "onset_waktu": "Kronis (bulan-tahun)",
+      "tingkat_keparahan": "Sedang-Berat",
+      "mitigasi": "Putus siklus gatal-garuk; tutup area dengan perban/pakaian; pelembap dingin; evaluasi dokter kulit untuk terapi target.",
+      "kapan_ke_dokter": "Benjolan makin banyak, berdarah, atau mengganggu kualitas hidup.",
+      "referensi": "DermNet NZ"
+    },
+    {
+      "id": "D20",
+      "nama_id": "Rosacea",
+      "nama_medis": "Rosacea",
+      "kategori": "Kondisi Kulit Kronis",
+      "deskripsi": "Kemerahan menetap di bagian tengah wajah (flushing), pembuluh darah halus terlihat, kadang disertai bintil mirip jerawat tanpa komedo.",
+      "lokasi_umum": "Pipi, hidung, dagu, dahi tengah",
+      "onset_waktu": "Kronis (flare oleh panas/pedas/UV)",
+      "tingkat_keparahan": "Ringan-Sedang",
+      "mitigasi": "Hindari pemicu (panas, pedas, alkohol, skincare beralkohol/fragrance); pakai sunscreen mineral lembut.",
+      "kapan_ke_dokter": "Kemerahan makin menetap, mengenai mata (mata merah/kering), atau penebalan kulit hidung.",
+      "referensi": "AAD / DermNet NZ"
+    },
+    {
+      "id": "D21",
+      "nama_id": "Infeksi Jamur Kulit (Tinea/Kurap)",
+      "nama_medis": "Tinea Corporis / Dermatophytosis",
+      "kategori": "Differential (Infeksi)",
+      "deskripsi": "Bercak merah melingkar dengan tepi lebih aktif/meninggi dan bagian tengah agak tenang (central healing), sangat gatal saat berkeringat.",
+      "lokasi_umum": "Lipatan paha, badan, leher, kaki, wajah",
+      "onset_waktu": "Bertahap (hari-minggu)",
+      "tingkat_keparahan": "Ringan-Sedang",
+      "mitigasi": "Jaga area kering; jangan pakai salep steroid (memperparah jamur); gunakan antijamur topikal sesuai anjuran.",
+      "kapan_ke_dokter": "Menyebar luas, mengenai kulit kepala/kuku, atau tidak membaik dalam 2 minggu.",
+      "referensi": "PERDOSKI / DermNet NZ"
+    },
+    {
+      "id": "D22",
+      "nama_id": "Skabies (Kudis)",
+      "nama_medis": "Scabies",
+      "kategori": "Differential (Parasit)",
+      "deskripsi": "Infestasi tungau Sarcoptes scabiei dengan gatal hebat terutama malam hari dan bintil di sela jari/lipatan; menular ke serumah.",
+      "lokasi_umum": "Sela jari tangan, pergelangan, ketiak, pinggang, area genital",
+      "onset_waktu": "2-6 minggu pasca penularan",
+      "tingkat_keparahan": "Sedang",
+      "mitigasi": "Obati serentak seluruh anggota serumah dengan skabisida (permethrin 5% resep dokter); cuci semua sprei/pakaian dengan air panas.",
+      "kapan_ke_dokter": "Wajib konsultasi dokter untuk terapi tuntas sekeluarga.",
+      "referensi": "PERDOSKI / WHO"
+    },
+    {
+      "id": "D23",
+      "nama_id": "Jerawat (Acne Vulgaris)",
+      "nama_medis": "Acne Vulgaris",
+      "kategori": "Differential (Non-Alergi)",
+      "deskripsi": "Penyumbatan folikel rambut oleh sebum dan sel kulit mati membentuk komedo, papul, pustul, atau nodul meradang.",
+      "lokasi_umum": "Wajah, dada atas, punggung",
+      "onset_waktu": "Bertahap / hormonal / komedogenik",
+      "tingkat_keparahan": "Ringan-Berat",
+      "mitigasi": "Gunakan cleanser lembut & produk non-comedogenic; bahan aktif terukur (salicylic acid/benzoyl peroxide/adapalene); jangan dipencet.",
+      "kapan_ke_dokter": "Jerawat kistik/nodul dalam, meninggalkan bopeng, atau tidak membaik 8-12 minggu.",
+      "referensi": "PERDOSKI / AAD"
+    },
+    {
+      "id": "D24",
+      "nama_id": "Psoriasis Vulgaris",
+      "nama_medis": "Plaque Psoriasis",
+      "kategori": "Differential (Autoimun)",
+      "deskripsi": "Plak merah berbatas tegas dengan sisik tebal keperakan berlapis akibat percepatan pergantian sel kulit (autoimun, tidak menular).",
+      "lokasi_umum": "Siku, lutut, kulit kepala, punggung bawah",
+      "onset_waktu": "Kronis kambuhan",
+      "tingkat_keparahan": "Sedang-Berat",
+      "mitigasi": "Pelembap tebal rutin; hindari trauma kulit & stres; butuh evaluasi dokter kulit (topikal/fototerapi/sistemik).",
+      "kapan_ke_dokter": "Mengenai sendi (nyeri sendi), kuku, atau >10% luas permukaan tubuh.",
+      "referensi": "PERDOSKI / AAD"
+    },
+    {
+      "id": "D25",
+      "nama_id": "Biang Keringat (Miliaria)",
+      "nama_medis": "Miliaria",
+      "kategori": "Differential (Non-Alergi)",
+      "deskripsi": "Bintil merah/bening kecil akibat saluran keringat tersumbat saat cuaca panas, lembap, atau pakaian terlalu ketat.",
+      "lokasi_umum": "Leher, punggung, dada, lipatan kulit",
+      "onset_waktu": "Cepat saat kepanasan",
+      "tingkat_keparahan": "Ringan",
+      "mitigasi": "Dinginkan kulit; pakai baju katun longgar; hindari salep oklusif tebal saat cuaca panas.",
+      "kapan_ke_dokter": "Bintil bernanah, demam, atau tidak hilang setelah 3-4 hari di ruangan sejuk.",
+      "referensi": "DermNet NZ"
+    },
+    {
+      "id": "D26",
+      "nama_id": "Herpes Zoster (Dompo)",
+      "nama_medis": "Herpes Zoster",
+      "kategori": "Differential (Virus)",
+      "deskripsi": "Lenting berkelompok di atas dasar merah yang hanya mengenai SATU SISI tubuh mengikuti jalur saraf, disertai nyeri panas/menusuk.",
+      "lokasi_umum": "Satu sisi dada, punggung, pinggang, atau wajah (unilateral)",
+      "onset_waktu": "Akut (nyeri mendahului ruam 1-3 hari)",
+      "tingkat_keparahan": "Sedang-Berat",
+      "mitigasi": "Jangan pecahkan lenting; segera ke dokter dalam <72 jam untuk antivirus agar mencegah nyeri saraf berkepanjangan (PHN).",
+      "kapan_ke_dokter": "SEGERA ke dokter (<72 jam), terutama jika mengenai area mata/wajah.",
+      "referensi": "PERDOSKI / CDC"
+    },
+    {
+      "id": "D27",
+      "nama_id": "Dermatitis Paederus (Gigitan Tomcat)",
+      "nama_medis": "Paederus Dermatitis",
+      "kategori": "Iritan / Serangga",
+      "deskripsi": "Ruam merah memanjang (linear) disertai rasa panas terbakar dan lenting kecil/nanah akibat cairan pederin dari kumbang Tomcat yang tergencet di kulit.",
+      "lokasi_umum": "Wajah, leher, lengan, atau area lipatan (kissing lesion)",
+      "onset_waktu": "Akut (12-24 jam setelah paparan)",
+      "tingkat_keparahan": "Sedang",
+      "mitigasi": "Segera bilas air mengalir dan sabun lembut, kompres dingin, hindari menggaruk atau memecahkan lenting agar tidak menyebar.",
+      "kapan_ke_dokter": "Jika mengenai area mata, meluas, atau muncul tanda infeksi bernanah.",
+      "referensi": "PERDOSKI / WHO"
+    },
+    {
+      "id": "D28",
+      "nama_id": "Alergi Gigitan Serangga (Papular Urticaria)",
+      "nama_medis": "Papular Urticaria",
+      "kategori": "Alergi Lingkungan",
+      "deskripsi": "Bintil merah keras berkelompok yang sangat gatal akibat reaksi hipersensitivitas terhadap gigitan nyamuk, kutu, atau tungau.",
+      "lokasi_umum": "Tungkai bawah, lengan, dan area kulit terbuka",
+      "onset_waktu": "Akut-Subakut (jam hingga beberapa hari)",
+      "tingkat_keparahan": "Ringan-Sedang",
+      "mitigasi": "Kompres dingin, gunakan losion kalamin atau antihistamin sesuai anjuran, dan pasang pelindung anti-serangga.",
+      "kapan_ke_dokter": "Jika bengkak meluas, bernanah akibat garukan, atau disertai demam/sesak.",
+      "referensi": "AAD / PERDOSKI"
+    },
+    {
+      "id": "D29",
+      "nama_id": "Dermatitis Lipatan (Intertrigo)",
+      "nama_medis": "Intertrigo",
+      "kategori": "Iritan / Kelembapan",
+      "deskripsi": "Kemerahan lembap, perih, dan gatal pada area lipatan kulit akibat gesekan dan keringat berlebih, sering disertai infeksi jamur sekunder.",
+      "lokasi_umum": "Ketiak, selangkangan, bawah payudara, lipatan leher",
+      "onset_waktu": "Subakut (beberapa hari)",
+      "tingkat_keparahan": "Ringan-Sedang",
+      "mitigasi": "Jaga lipatan tetap kering dan bersih, gunakan pakaian katun longgar, serta krim penghalang (zinc oxide).",
+      "kapan_ke_dokter": "Jika berbau, berair, muncul bintik satelit, atau tidak membaik dalam 5-7 hari.",
+      "referensi": "PERDOSKI"
+    },
+    {
+      "id": "D30",
+      "nama_id": "Alergi Lateks (Karet Alami)",
+      "nama_medis": "Latex Allergy",
+      "kategori": "Alergi Kontak / Sistemik",
+      "deskripsi": "Gatal, biduran, atau kemerahan segera setelah kontak dengan sarung tangan karet, balon, atau karet elastis; dapat memicu reaksi sistemik.",
+      "lokasi_umum": "Tangan, pergelangan, pinggang, atau area kontak karet",
+      "onset_waktu": "Sangat Cepat (menit) hingga Lambat (24-48 jam)",
+      "tingkat_keparahan": "Sedang-Berat",
+      "mitigasi": "Ganti sarung tangan lateks dengan nitril/vinil, hindari produk karet alami, waspadai reaksi silang buah (pisang/alpukat/kiwi).",
+      "kapan_ke_dokter": "SEGERA ke IGD jika muncul sesak napas, bengkak bibir/kelopak mata, atau pusing.",
+      "referensi": "AAAAI / WAO"
+    }
+  ],
+  "indicators": [
+    {
+      "id": "G01",
+      "nama_gejala": "Ruam merah di area kontak langsung",
+      "kategori_gejala": "Visual",
+      "pertanyaan_user": "Apakah ruam merah muncul persis di area yang bersentuhan dengan benda/produk tertentu?",
+      "bobot_cf": 0.85,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G02",
+      "nama_gejala": "Bentol menonjol gatal berpindah-pindah (biduran)",
+      "kategori_gejala": "Visual",
+      "pertanyaan_user": "Apakah muncul bentol merah/pucat menonjol sangat gatal yang berpindah-pindah tempat?",
+      "bobot_cf": 0.9,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G03",
+      "nama_gejala": "Kulit sangat kering, bersisik, dan gatal kronis",
+      "kategori_gejala": "Visual",
+      "pertanyaan_user": "Apakah kulit terasa sangat kering, bersisik, dan sering kambuh gatal?",
+      "bobot_cf": 0.8,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G04",
+      "nama_gejala": "Lenting kecil berisi cairan bening di jari/telapak",
+      "kategori_gejala": "Visual",
+      "pertanyaan_user": "Apakah ada lenting kecil berisi cairan di sela/sisi jari atau telapak tangan/kaki?",
+      "bobot_cf": 0.85,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G05",
+      "nama_gejala": "Kulit perih, terasa terbakar, atau kencang setelah pakai produk",
+      "kategori_gejala": "Sensorik",
+      "pertanyaan_user": "Apakah kulit terasa perih, panas, atau ketarik tidak lama setelah memakai produk?",
+      "bobot_cf": 0.8,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G06",
+      "nama_gejala": "Ruam di lipatan siku atau belakang lutut",
+      "kategori_gejala": "Lokasi",
+      "pertanyaan_user": "Apakah ruam sering muncul di lipatan siku, belakang lutut, atau leher?",
+      "bobot_cf": 0.85,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G07",
+      "nama_gejala": "Ruam di wajah, kelopak mata, atau garis rambut",
+      "kategori_gejala": "Lokasi",
+      "pertanyaan_user": "Apakah keluhan muncul di wajah, kelopak mata, atau sekitar garis rambut?",
+      "bobot_cf": 0.75,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G08",
+      "nama_gejala": "Ruam di cuping telinga, pergelangan tangan, atau pusar",
+      "kategori_gejala": "Lokasi",
+      "pertanyaan_user": "Apakah ruam muncul di area kontak perhiasan/jam tangan/gesper?",
+      "bobot_cf": 0.9,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G09",
+      "nama_gejala": "Muncul cepat (menit - 2 jam) setelah makan makanan tertentu",
+      "kategori_gejala": "Onset",
+      "pertanyaan_user": "Apakah gejala muncul dalam hitungan menit sampai 2 jam setelah makan makanan tertentu?",
+      "bobot_cf": 0.9,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G10",
+      "nama_gejala": "Muncul lambat (1 - 3 hari) setelah kontak zat/produk baru",
+      "kategori_gejala": "Onset",
+      "pertanyaan_user": "Apakah ruam baru muncul 1 sampai 3 hari setelah menyentuh zat atau memakai produk baru?",
+      "bobot_cf": 0.85,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G11",
+      "nama_gejala": "Gatal di bibir, mulut, atau tenggorokan setelah makan",
+      "kategori_gejala": "Sensorik",
+      "pertanyaan_user": "Apakah bibir atau rongga mulut terasa gatal/kesemutan setelah makan?",
+      "bobot_cf": 0.85,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G12",
+      "nama_gejala": "Bengkak pada kelopak mata atau bibir (ringan-sedang)",
+      "kategori_gejala": "Visual",
+      "pertanyaan_user": "Apakah kelopak mata atau bibir tampak membengkak?",
+      "bobot_cf": 0.85,
+      "is_red_flag": "Ya",
+      "tindakan_darurat": "Pantau ketat; jika bengkak menjalar ke lidah/tenggorokan SEGERA ke IGD."
+    },
+    {
+      "id": "G13",
+      "nama_gejala": "Ruam merah menyebar simetris setelah minum obat baru",
+      "kategori_gejala": "Onset",
+      "pertanyaan_user": "Apakah ruam menyebar merata di badan setelah mulai minum obat baru (1-14 hari terakhir)?",
+      "bobot_cf": 0.85,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G14",
+      "nama_gejala": "Bersin beruntun pagi hari / hidung berair bening",
+      "kategori_gejala": "Sistemik",
+      "pertanyaan_user": "Apakah Anda sering bersin beruntun di pagi hari atau saat terkena debu?",
+      "bobot_cf": 0.8,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G15",
+      "nama_gejala": "Riwayat alergi, asma, atau eksim pada diri sendiri/keluarga",
+      "kategori_gejala": "Riwayat",
+      "pertanyaan_user": "Apakah Anda atau keluarga memiliki riwayat eksim, asma, atau alergi?",
+      "bobot_cf": 0.75,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G16",
+      "nama_gejala": "Bentol muncul saat terpapar udara/air dingin",
+      "kategori_gejala": "Pemicu",
+      "pertanyaan_user": "Apakah bentol gatal muncul segera setelah terkena air dingin atau ruangan ber-AC dingin?",
+      "bobot_cf": 0.9,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G17",
+      "nama_gejala": "Ruam muncul khusus di area kulit yang terkena sinar matahari",
+      "kategori_gejala": "Pemicu",
+      "pertanyaan_user": "Apakah ruam hanya muncul di area terbuka yang terkena sinar matahari?",
+      "bobot_cf": 0.85,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G18",
+      "nama_gejala": "Bercak merah melingkar dengan tepi lebih aktif & tengah tenang",
+      "kategori_gejala": "Visual",
+      "pertanyaan_user": "Apakah ruam berbentuk cincin/melingkar dengan pinggiran lebih merah dan tengah agak tenang?",
+      "bobot_cf": 0.9,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G19",
+      "nama_gejala": "Gatal hebat memburuk di malam hari & ada orang serumah ikut gatal",
+      "kategori_gejala": "Sensorik",
+      "pertanyaan_user": "Apakah gatal sangat hebat di malam hari dan anggota keluarga/serumah juga mengalami hal sama?",
+      "bobot_cf": 0.9,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G20",
+      "nama_gejala": "Sisik berminyak kekuningan di kulit kepala, alis, atau cuping hidung",
+      "kategori_gejala": "Visual",
+      "pertanyaan_user": "Apakah muncul sisik berminyak kekuningan/ketombe di alis, sisi hidung, atau kulit kepala?",
+      "bobot_cf": 0.85,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G21",
+      "nama_gejala": "Plak merah tebal dengan sisik keperakan di siku/lutut",
+      "kategori_gejala": "Visual",
+      "pertanyaan_user": "Apakah ada bercak merah tebal bersisik putih keperakan di siku, lutut, atau punggung bawah?",
+      "bobot_cf": 0.85,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G22",
+      "nama_gejala": "Bercak merah bulat seperti koin di tungkai/lengan",
+      "kategori_gejala": "Visual",
+      "pertanyaan_user": "Apakah ruam berbentuk bulat tegas seperti koin di kaki atau lengan?",
+      "bobot_cf": 0.8,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G23",
+      "nama_gejala": "Kemerahan menetap di pipi/hidung yang memburuk saat panas/makan pedas",
+      "kategori_gejala": "Visual",
+      "pertanyaan_user": "Apakah wajah tengah sering memerah menetap terutama saat kepanasan atau makan pedas?",
+      "bobot_cf": 0.85,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G24",
+      "nama_gejala": "Komedo hitam/putih disertai bintil jerawat di wajah/punggung",
+      "kategori_gejala": "Visual",
+      "pertanyaan_user": "Apakah terlihat komedo (blackhead/whitehead) bersama bintil jerawat?",
+      "bobot_cf": 0.85,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G25",
+      "nama_gejala": "Bintil kecil merah/bening saat cuaca panas dan berkeringat",
+      "kategori_gejala": "Visual",
+      "pertanyaan_user": "Apakah bintil kecil muncul saat berkeringat deras atau cuaca panas?",
+      "bobot_cf": 0.8,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G26",
+      "nama_gejala": "Lenting berkelompok HANYA di satu sisi tubuh dengan nyeri panas",
+      "kategori_gejala": "Visual",
+      "pertanyaan_user": "Apakah lenting berkelompok hanya muncul di satu sisi tubuh (kiri atau kanan saja) dan terasa nyeri panas?",
+      "bobot_cf": 0.95,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G27",
+      "nama_gejala": "Benjolan keras gatal kronis akibat sering digaruk",
+      "kategori_gejala": "Visual",
+      "pertanyaan_user": "Apakah terbentuk benjolan keras yang sangat gatal di area yang sering digaruk?",
+      "bobot_cf": 0.8,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G28",
+      "nama_gejala": "Kulit tangan kering pecah-pecah setelah sering cuci/kena deterjen",
+      "kategori_gejala": "Pemicu",
+      "pertanyaan_user": "Apakah kulit tangan kering/pecah setelah sering mencuci atau terkena sabun/deterjen?",
+      "bobot_cf": 0.85,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G29",
+      "nama_gejala": "Gejala muncul setelah memakai sarung tangan karet/lateks",
+      "kategori_gejala": "Pemicu",
+      "pertanyaan_user": "Apakah gatal atau ruam muncul setelah memakai sarung tangan karet/lateks?",
+      "bobot_cf": 0.9,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G30",
+      "nama_gejala": "Biduran kambuhan lebih dari 6 minggu berturut-turut",
+      "kategori_gejala": "Onset",
+      "pertanyaan_user": "Apakah biduran terus kambuh hampir setiap hari selama lebih dari 6 minggu?",
+      "bobot_cf": 0.85,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G31",
+      "nama_gejala": "Mual, kram perut, atau diare menyertai ruam pasca makan",
+      "kategori_gejala": "Sistemik",
+      "pertanyaan_user": "Apakah ruam setelah makan disertai mual, sakit perut, atau diare?",
+      "bobot_cf": 0.8,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G32",
+      "nama_gejala": "Kulit kemerahan & breakout setelah ganti skincare baru",
+      "kategori_gejala": "Pemicu",
+      "pertanyaan_user": "Apakah kemerahan/gatal muncul setelah mulai memakai skincare atau kosmetik baru?",
+      "bobot_cf": 0.85,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G33",
+      "nama_gejala": "Ruam basah, berkerak kuning, atau bernanah",
+      "kategori_gejala": "Visual",
+      "pertanyaan_user": "Apakah area ruam tampak basah, berkerak kekuningan seperti madu, atau bernanah?",
+      "bobot_cf": 0.75,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G34",
+      "nama_gejala": "Gatal makin parah saat berkeringat",
+      "kategori_gejala": "Sensorik",
+      "pertanyaan_user": "Apakah rasa gatal terasa jauh lebih parah ketika tubuh berkeringat?",
+      "bobot_cf": 0.7,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    },
+    {
+      "id": "G35",
+      "nama_gejala": "Sesak napas, napas mengi, atau rasa tercekat di tenggorokan",
+      "kategori_gejala": "RedFlag",
+      "pertanyaan_user": "Apakah Anda mengalami sesak napas, napas berbunyi mengi, atau tenggorokan terasa tercekat?",
+      "bobot_cf": 1.0,
+      "is_red_flag": "Ya",
+      "tindakan_darurat": "DARURAT ANAFILAKSIS: Segera hubungi 112/118 atau bawa ke IGD terdekat!"
+    },
+    {
+      "id": "G36",
+      "nama_gejala": "Bibir, lidah, atau langit-langit mulut membengkak tebal",
+      "kategori_gejala": "RedFlag",
+      "pertanyaan_user": "Apakah lidah atau bagian dalam mulut/tenggorokan membengkak tebal?",
+      "bobot_cf": 1.0,
+      "is_red_flag": "Ya",
+      "tindakan_darurat": "DARURAT ANGIOEDEMA: Segera ke IGD, risiko sumbatan jalan napas!"
+    },
+    {
+      "id": "G37",
+      "nama_gejala": "Pusing berat mendadak, pandangan gelap, lemas, atau pingsan",
+      "kategori_gejala": "RedFlag",
+      "pertanyaan_user": "Apakah terasa pusing berat mendadak, berkunang-kunang, atau hampir pingsan?",
+      "bobot_cf": 1.0,
+      "is_red_flag": "Ya",
+      "tindakan_darurat": "DARURAT SYOK ALERGI: Baringkan dengan kaki lebih tinggi dan panggil bantuan medis darurat!"
+    },
+    {
+      "id": "G38",
+      "nama_gejala": "Ruam merah merata disertai demam tinggi > 38.5C",
+      "kategori_gejala": "RedFlag",
+      "pertanyaan_user": "Apakah ruam luas disertai demam tinggi di atas 38,5°C?",
+      "bobot_cf": 0.95,
+      "is_red_flag": "Ya",
+      "tindakan_darurat": "Periksa ke dokter/IGD dalam <24 jam (risiko infeksi sistemik atau reaksi obat berat)."
+    },
+    {
+      "id": "G39",
+      "nama_gejala": "Kulit melepuh luas seperti luka bakar & sariawan parah di bibir/mata",
+      "kategori_gejala": "RedFlag",
+      "pertanyaan_user": "Apakah kulit melepuh luas mudah mengelupas disertai sariawan berat di bibir/mata?",
+      "bobot_cf": 1.0,
+      "is_red_flag": "Ya",
+      "tindakan_darurat": "DARURAT SJS/TEN: Wajib segera ke IGD rumah sakit untuk rawat inap!"
+    },
+    {
+      "id": "G40",
+      "nama_gejala": "Wajah memerah dan terasa panas menyengat setelah memakai parfum/essential oil",
+      "kategori_gejala": "Pemicu",
+      "pertanyaan_user": "Apakah kulit langsung memerah/panas setelah terkena parfum atau essential oil?",
+      "bobot_cf": 0.8,
+      "is_red_flag": "Tidak",
+      "tindakan_darurat": ""
+    }
+  ],
+  "food_triggers": [
+    {
+      "id": "M01",
+      "nama_makanan": "Udang",
+      "kelompok_bpom": "Krustasea (BPOM #2)",
+      "sinonim_label_ocr": "shrimp, prawn, ebi, udang, crustacea, krustasea, petis, terasi",
+      "tipe_reaksi": "IgE (Alergi Cepat)",
+      "cross_reactivity": "Kepiting, lobster, tungau debu (tropomiosin)",
+      "risiko_anafilaksis": "Tinggi",
+      "alternatif_aman": "Ayam, tahu, tempe, jamur"
+    },
+    {
+      "id": "M02",
+      "nama_makanan": "Kepiting & Rajungan",
+      "kelompok_bpom": "Krustasea (BPOM #2)",
+      "sinonim_label_ocr": "crab, kepiting, rajungan, surimi, crustacea, krustasea",
+      "tipe_reaksi": "IgE (Alergi Cepat)",
+      "cross_reactivity": "Udang, lobster, kerang",
+      "risiko_anafilaksis": "Tinggi",
+      "alternatif_aman": "Ikan air tawar (jika aman), ayam, tahu"
+    },
+    {
+      "id": "M03",
+      "nama_makanan": "Lobster",
+      "kelompok_bpom": "Krustasea (BPOM #2)",
+      "sinonim_label_ocr": "lobster, crustacea, krustasea",
+      "tipe_reaksi": "IgE (Alergi Cepat)",
+      "cross_reactivity": "Udang, kepiting",
+      "risiko_anafilaksis": "Tinggi",
+      "alternatif_aman": "Daging sapi, ayam, protein nabati"
+    },
+    {
+      "id": "M04",
+      "nama_makanan": "Kerang, Cumi & Tiram",
+      "kelompok_bpom": "Moluska (BPOM #14)",
+      "sinonim_label_ocr": "mollusc, shellfish, oyster, saus tiram, squid, cumi, clam, kerang, mussel, scallop",
+      "tipe_reaksi": "IgE (Alergi Cepat)",
+      "cross_reactivity": "Krustasea (sebagian)",
+      "risiko_anafilaksis": "Sedang-Tinggi",
+      "alternatif_aman": "Kaldu jamur pengganti saus tiram"
+    },
+    {
+      "id": "M05",
+      "nama_makanan": "Ikan Laut (Tongkol, Tuna, Salmon)",
+      "kelompok_bpom": "Ikan (BPOM #4)",
+      "sinonim_label_ocr": "fish, ikan, tuna, salmon, cod, anchovy, teri, kecap ikan, fish sauce, gelatin ikan",
+      "tipe_reaksi": "IgE / Histamin",
+      "cross_reactivity": "Antar spesies ikan (parvalbumin)",
+      "risiko_anafilaksis": "Tinggi",
+      "alternatif_aman": "Ayam, daging sapi, tempe"
+    },
+    {
+      "id": "M06",
+      "nama_makanan": "Telur Ayam / Bebek",
+      "kelompok_bpom": "Telur (BPOM #3)",
+      "sinonim_label_ocr": "egg, telur, albumin, ovalbumin, lysozyme, mayonnaise, lecithin telur, meringue",
+      "tipe_reaksi": "IgE (Alergi Cepat)",
+      "cross_reactivity": "Telur unggas lain (bebek, puyuh)",
+      "risiko_anafilaksis": "Sedang-Tinggi",
+      "alternatif_aman": "Flaxseed egg, chia egg, tahu sutra (untuk baking)"
+    },
+    {
+      "id": "M07",
+      "nama_makanan": "Susu Sapi & Olahannya",
+      "kelompok_bpom": "Susu (BPOM #7)",
+      "sinonim_label_ocr": "milk, susu, whey, casein, kasein, lactose, laktosa, butter, mentega, keju, cheese, cream, yogurt",
+      "tipe_reaksi": "IgE / Intoleransi Laktosa",
+      "cross_reactivity": "Susu kambing, susu domba",
+      "risiko_anafilaksis": "Sedang-Tinggi",
+      "alternatif_aman": "Susu oat, susu kedelai, susu almond (jika tidak alergi kacang)"
+    },
+    {
+      "id": "M08",
+      "nama_makanan": "Kacang Tanah",
+      "kelompok_bpom": "Kacang Tanah (BPOM #5)",
+      "sinonim_label_ocr": "peanut, kacang tanah, arachis, bumbu kacang, selai kacang, peanut oil",
+      "tipe_reaksi": "IgE (Alergi Cepat)",
+      "cross_reactivity": "Lupin, kedelai (jarang)",
+      "risiko_anafilaksis": "Sangat Tinggi",
+      "alternatif_aman": "Biji bunga matahari (sunflower seed butter)"
+    },
+    {
+      "id": "M09",
+      "nama_makanan": "Kacang Pohon (Almond, Mete, Kenari)",
+      "kelompok_bpom": "Kacang Pohon (BPOM #8)",
+      "sinonim_label_ocr": "tree nut, almond, cashew, mete, walnut, hazelnut, pistachio, pecan, macadamia",
+      "tipe_reaksi": "IgE (Alergi Cepat)",
+      "cross_reactivity": "Antar kacang pohon",
+      "risiko_anafilaksis": "Sangat Tinggi",
+      "alternatif_aman": "Biji labu (pumpkin seed), oat"
+    },
+    {
+      "id": "M10",
+      "nama_makanan": "Gandum & Gluten",
+      "kelompok_bpom": "Serealia Gluten (BPOM #1)",
+      "sinonim_label_ocr": "wheat, gandum, terigu, gluten, barley, rye, malt, semolina, couscous, seitan",
+      "tipe_reaksi": "IgE / Celiac / Sensitivitas",
+      "cross_reactivity": "Barley, rye",
+      "risiko_anafilaksis": "Sedang",
+      "alternatif_aman": "Tepung beras, tepung singkong (mocaf), tepung jagung"
+    },
+    {
+      "id": "M11",
+      "nama_makanan": "Kedelai",
+      "kelompok_bpom": "Kedelai (BPOM #6)",
+      "sinonim_label_ocr": "soy, soya, kedelai, tofu, tahu, tempe, kecap, soy sauce, edamame, soy lecithin, miso",
+      "tipe_reaksi": "IgE (Alergi Cepat)",
+      "cross_reactivity": "Kacang polong/legum (jarang)",
+      "risiko_anafilaksis": "Sedang",
+      "alternatif_aman": "Coconut aminos (pengganti kecap), kacang hijau"
+    },
+    {
+      "id": "M12",
+      "nama_makanan": "Wijen",
+      "kelompok_bpom": "Wijen (BPOM #11)",
+      "sinonim_label_ocr": "sesame, wijen, tahini, minyak wijen, sesame oil, sesamol",
+      "tipe_reaksi": "IgE (Alergi Cepat)",
+      "cross_reactivity": "Biji-bijian lain",
+      "risiko_anafilaksis": "Tinggi",
+      "alternatif_aman": "Minyak zaitun, minyak kanola"
+    },
+    {
+      "id": "M13",
+      "nama_makanan": "Seledri",
+      "kelompok_bpom": "Seledri (BPOM #9)",
+      "sinonim_label_ocr": "celery, seledri, celeriac, celery salt",
+      "tipe_reaksi": "IgE (Alergi Cepat)",
+      "cross_reactivity": "Wortel, peterseli, serbuk sari birch",
+      "risiko_anafilaksis": "Sedang",
+      "alternatif_aman": "Daun bawang, peterseli (uji dulu)"
+    },
+    {
+      "id": "M14",
+      "nama_makanan": "Mustard",
+      "kelompok_bpom": "Mustard (BPOM #10)",
+      "sinonim_label_ocr": "mustard, biji sesawi, mustard seed, dijon",
+      "tipe_reaksi": "IgE (Alergi Cepat)",
+      "cross_reactivity": "Rapeseed, lobak",
+      "risiko_anafilaksis": "Sedang",
+      "alternatif_aman": "Kunyit + sedikit cuka apel"
+    },
+    {
+      "id": "M15",
+      "nama_makanan": "Sulfit (Pengawet Makanan/Minuman)",
+      "kelompok_bpom": "Sulfit (BPOM #12)",
+      "sinonim_label_ocr": "sulfite, sulphite, sulfur dioxide, E220, E221, E222, E223, E224, E228, metabisulfite",
+      "tipe_reaksi": "Non-IgE (Sensitivitas)",
+      "cross_reactivity": "Asma sensitif sulfit",
+      "risiko_anafilaksis": "Sedang",
+      "alternatif_aman": "Buah segar tanpa pengawet"
+    },
+    {
+      "id": "M16",
+      "nama_makanan": "Lupin",
+      "kelompok_bpom": "Lupin (BPOM #13)",
+      "sinonim_label_ocr": "lupin, lupine, tepung lupin, lupin flour",
+      "tipe_reaksi": "IgE (Alergi Cepat)",
+      "cross_reactivity": "Kacang tanah",
+      "risiko_anafilaksis": "Sedang-Tinggi",
+      "alternatif_aman": "Tepung beras, tepung tapioka"
+    },
+    {
+      "id": "M17",
+      "nama_makanan": "Stroberi & Buah Beri",
+      "kelompok_bpom": "Non-BPOM (Histamin)",
+      "sinonim_label_ocr": "strawberry, stroberi, berry, raspberry",
+      "tipe_reaksi": "Pelepas Histamin",
+      "cross_reactivity": "Buah keluarga Rosaceae",
+      "risiko_anafilaksis": "Rendah",
+      "alternatif_aman": "Pir, apel kupas, pepaya"
+    },
+    {
+      "id": "M18",
+      "nama_makanan": "Tomat & Saus Tomat",
+      "kelompok_bpom": "Non-BPOM (Histamin)",
+      "sinonim_label_ocr": "tomato, tomat, saus tomat, tomato paste",
+      "tipe_reaksi": "Pelepas Histamin / Iritan Kontak",
+      "cross_reactivity": "Nightshade (terong, paprika)",
+      "risiko_anafilaksis": "Rendah",
+      "alternatif_aman": "Wortel, labu kuning"
+    },
+    {
+      "id": "M19",
+      "nama_makanan": "Cokelat & Kakao",
+      "kelompok_bpom": "Non-BPOM (Histamin/Nikel)",
+      "sinonim_label_ocr": "chocolate, coklat, cocoa, kakao",
+      "tipe_reaksi": "Histamin / Nikel sistemik",
+      "cross_reactivity": "Kafein, nikel makanan",
+      "risiko_anafilaksis": "Rendah",
+      "alternatif_aman": "Carob powder"
+    },
+    {
+      "id": "M20",
+      "nama_makanan": "Buah Sitrus (Jeruk, Lemon)",
+      "kelompok_bpom": "Non-BPOM (Histamin)",
+      "sinonim_label_ocr": "citrus, orange, jeruk, lemon, lime, jeruk nipis",
+      "tipe_reaksi": "Pelepas Histamin / Iritan",
+      "cross_reactivity": "Limonene (skincare)",
+      "risiko_anafilaksis": "Rendah",
+      "alternatif_aman": "Melon, semangka, pir"
+    },
+    {
+      "id": "M21",
+      "nama_makanan": "Pisang, Alpukat & Kiwi",
+      "kelompok_bpom": "Non-BPOM (Latex-Fruit)",
+      "sinonim_label_ocr": "banana, pisang, avocado, alpukat, kiwi, chestnut",
+      "tipe_reaksi": "Cross-Reactivity Lateks",
+      "cross_reactivity": "Alergi Lateks (Latex-Fruit Syndrome)",
+      "risiko_anafilaksis": "Sedang",
+      "alternatif_aman": "Apel, pir, anggur"
+    },
+    {
+      "id": "M22",
+      "nama_makanan": "Nanas & Pepaya",
+      "kelompok_bpom": "Non-BPOM (Enzim)",
+      "sinonim_label_ocr": "pineapple, nanas, bromelain, papaya, pepaya, papain",
+      "tipe_reaksi": "Iritasi Enzim / IgE jarang",
+      "cross_reactivity": "Lateks (sebagian)",
+      "risiko_anafilaksis": "Rendah",
+      "alternatif_aman": "Semangka, melon"
+    },
+    {
+      "id": "M23",
+      "nama_makanan": "Makanan Fermentasi (Kimchi, Acar, Keju Tua)",
+      "kelompok_bpom": "Non-BPOM (Tinggi Histamin)",
+      "sinonim_label_ocr": "kimchi, sauerkraut, aged cheese, cuka, vinegar, kombucha, kecap asin",
+      "tipe_reaksi": "Intoleransi Histamin",
+      "cross_reactivity": "Pemicu flare urtikaria/rosacea",
+      "risiko_anafilaksis": "Rendah",
+      "alternatif_aman": "Sayur segar dimasak langsung"
+    },
+    {
+      "id": "M24",
+      "nama_makanan": "Daging Olahan (Sosis, Kornet, Ham)",
+      "kelompok_bpom": "Non-BPOM (Histamin/Nitrit)",
+      "sinonim_label_ocr": "sausage, sosis, ham, bacon, nitrite, nitrit, E250, MSG",
+      "tipe_reaksi": "Histamin / Aditif",
+      "cross_reactivity": "Pemicu biduran & flare kulit",
+      "risiko_anafilaksis": "Rendah",
+      "alternatif_aman": "Daging ayam/sapi segar"
+    },
+    {
+      "id": "M25",
+      "nama_makanan": "Pewarna Sintetis (Tartrazine / Kuning FCF)",
+      "kelompok_bpom": "Non-BPOM (Aditif)",
+      "sinonim_label_ocr": "tartrazine, E102, Yellow 5, sunset yellow, E110, allura red, E129",
+      "tipe_reaksi": "Pseudo-alergi",
+      "cross_reactivity": "Aspirin/NSAID (sebagian)",
+      "risiko_anafilaksis": "Rendah",
+      "alternatif_aman": "Pewarna alami (kunyit, pandan, bit)"
+    },
+    {
+      "id": "M26",
+      "nama_makanan": "Pengawet Benzoat",
+      "kelompok_bpom": "Non-BPOM (Aditif)",
+      "sinonim_label_ocr": "sodium benzoate, natrium benzoat, E211, benzoic acid, E210",
+      "tipe_reaksi": "Pseudo-alergi / Kontak",
+      "cross_reactivity": "Balsam of Peru",
+      "risiko_anafilaksis": "Rendah",
+      "alternatif_aman": "Makanan/minuman segar tanpa pengawet"
+    },
+    {
+      "id": "M27",
+      "nama_makanan": "MSG (Monosodium Glutamat)",
+      "kelompok_bpom": "Non-BPOM (Aditif)",
+      "sinonim_label_ocr": "MSG, monosodium glutamate, E621, vetsin, micin, yeast extract",
+      "tipe_reaksi": "Sensitivitas / Flushing",
+      "cross_reactivity": "Pemicu flushing rosacea",
+      "risiko_anafilaksis": "Rendah",
+      "alternatif_aman": "Kaldu tulang/jamur alami, bawang putih"
+    },
+    {
+      "id": "M28",
+      "nama_makanan": "Makanan Pedas & Cabai",
+      "kelompok_bpom": "Non-BPOM (Vaskular)",
+      "sinonim_label_ocr": "chili, cabai, capsaicin, sambal, merica, pepper",
+      "tipe_reaksi": "Vasodilatasi / Iritan",
+      "cross_reactivity": "Pemicu flare rosacea & biduran kolinergik",
+      "risiko_anafilaksis": "Rendah",
+      "alternatif_aman": "Rempah lembut (jahe sedikit, daun salam)"
+    },
+    {
+      "id": "M29",
+      "nama_makanan": "Alkohol (Bir, Wine, Spirit)",
+      "kelompok_bpom": "Non-BPOM (Histamin/Sulfit)",
+      "sinonim_label_ocr": "alcohol, beer, wine, ethanol, sake, mirin, angciu",
+      "tipe_reaksi": "Histamin + Vasodilatasi",
+      "cross_reactivity": "Sulfit, pemicu kuat rosacea & urtikaria",
+      "risiko_anafilaksis": "Rendah-Sedang",
+      "alternatif_aman": "Air mineral, jus segar non-fermentasi"
+    },
+    {
+      "id": "M30",
+      "nama_makanan": "Kopi & Kafein Berlebih",
+      "kelompok_bpom": "Non-BPOM (Vaskular)",
+      "sinonim_label_ocr": "coffee, kopi, caffeine, kafein, espresso",
+      "tipe_reaksi": "Pemicu Flare (Stres/Dehidrasi)",
+      "cross_reactivity": "Memperburuk rosacea & gatal eksim jika berlebih",
+      "risiko_anafilaksis": "Rendah",
+      "alternatif_aman": "Teh herbal bebas kafein (chamomile/rooibos)"
+    },
+    {
+      "id": "M31",
+      "nama_makanan": "Terasi & Ebi (Udang Fermentasi)",
+      "kelompok_bpom": "Krustasea (Wajib BPOM)",
+      "sinonim_label_ocr": "terasi, belacan, ebi, shrimp paste, udang kering, petis udang",
+      "tipe_reaksi": "Alergi IgE + Histamin Tinggi",
+      "cross_reactivity": "Udang, kepiting, lobster, tungau debu",
+      "risiko_anafilaksis": "Tinggi",
+      "alternatif_aman": "Bumbu kaldu jamur, garam laut, atau tauco non-seafood"
+    },
+    {
+      "id": "M32",
+      "nama_makanan": "Kecap & Tauco (Fermentasi Kedelai)",
+      "kelompok_bpom": "Kedelai (Wajib BPOM)",
+      "sinonim_label_ocr": "kecap manis, kecap asin, soy sauce, shoyu, tamari, tauco, miso",
+      "tipe_reaksi": "Alergi Kedelai / Histamin Fermentasi",
+      "cross_reactivity": "Kedelai, gandum (pada kecap tertentu), kacang-kacangan",
+      "risiko_anafilaksis": "Sedang",
+      "alternatif_aman": "Coconut aminos (kecap kelapa) bebas kedelai & gluten"
+    },
+    {
+      "id": "M33",
+      "nama_makanan": "Santan & Kelapa",
+      "kelompok_bpom": "Non-BPOM (Kacang Pohon/Palem)",
+      "sinonim_label_ocr": "santan, coconut milk, coconut cream, kelapa, kopra, minyak kelapa",
+      "tipe_reaksi": "Alergi Jarang / Intoleransi Lemak",
+      "cross_reactivity": "Jarang silang dengan kacang pohon",
+      "risiko_anafilaksis": "Rendah",
+      "alternatif_aman": "Susu oat atau susu beras untuk kuah masakan"
+    },
+    {
+      "id": "M34",
+      "nama_makanan": "Madu, Propolis & Bee Pollen",
+      "kelompok_bpom": "Non-BPOM (Produk Lebah)",
+      "sinonim_label_ocr": "madu, honey, propolis, royal jelly, bee pollen, beeswax",
+      "tipe_reaksi": "Alergi Serbuk Sari / Protein Lebah",
+      "cross_reactivity": "Serbuk sari bunga (ragweed/mugwort), sengatan lebah",
+      "risiko_anafilaksis": "Sedang",
+      "alternatif_aman": "Sirup maple murni atau gula aren"
+    },
+    {
+      "id": "M35",
+      "nama_makanan": "Ikan Asin, Peda & Ikan Teri",
+      "kelompok_bpom": "Ikan (Wajib BPOM)",
+      "sinonim_label_ocr": "ikan asin, ikan teri, anchovy, peda, jambal, ikan kering",
+      "tipe_reaksi": "Alergi Ikan + Histamin Sangat Tinggi",
+      "cross_reactivity": "Ikan laut lain (tongkol, tuna, makarel)",
+      "risiko_anafilaksis": "Tinggi",
+      "alternatif_aman": "Ikan air tawar segar (jika tidak alergi ikan) atau tempe/tahu"
+    },
+    {
+      "id": "M36",
+      "nama_makanan": "Saus Tiram & Petis",
+      "kelompok_bpom": "Moluska (Wajib BPOM)",
+      "sinonim_label_ocr": "saus tiram, oyster sauce, ekstrak tiram, petis, shellfish extract",
+      "tipe_reaksi": "Alergi Moluska (IgE)",
+      "cross_reactivity": "Kerang, cumi, gurita, udang",
+      "risiko_anafilaksis": "Tinggi",
+      "alternatif_aman": "Saus tiram vegetarian berbasis jamur shiitake"
+    },
+    {
+      "id": "M37",
+      "nama_makanan": "Daging Merah (Sapi & Kambing)",
+      "kelompok_bpom": "Non-BPOM (Alpha-Gal)",
+      "sinonim_label_ocr": "beef, daging sapi, kambing, lamb, mutton, kaldu sapi, tallow",
+      "tipe_reaksi": "Alergi Tertunda (Alpha-Gal 3-6 jam)",
+      "cross_reactivity": "Susu mamalia, gelatin sapi",
+      "risiko_anafilaksis": "Sedang-Tinggi",
+      "alternatif_aman": "Daging ayam, bebek, atau protein nabati"
+    },
+    {
+      "id": "M38",
+      "nama_makanan": "Jagung & Sirup Jagung",
+      "kelompok_bpom": "Non-BPOM (Serealia)",
+      "sinonim_label_ocr": "corn, jagung, maizena, cornstarch, hfcs, maltodextrin, dextrose",
+      "tipe_reaksi": "Alergi Serealia (Jarang)",
+      "cross_reactivity": "Serbuk sari rumput, beras/gandum",
+      "risiko_anafilaksis": "Rendah-Sedang",
+      "alternatif_aman": "Tepung tapioka, tepung sagu, atau tepung kentang"
+    },
+    {
+      "id": "M39",
+      "nama_makanan": "Bawang Putih & Bawang Merah",
+      "kelompok_bpom": "Non-BPOM (Allium)",
+      "sinonim_label_ocr": "garlic, bawang putih, onion, bawang merah, shallot, allium",
+      "tipe_reaksi": "Dermatitis Kontak / Intoleransi",
+      "cross_reactivity": "Daun bawang, kucai, bawang bombay",
+      "risiko_anafilaksis": "Rendah",
+      "alternatif_aman": "Jahe, lengkuas, daun salam, atau minyak infus ringan"
+    },
+    {
+      "id": "M40",
+      "nama_makanan": "Mangga (Kulit & Getah)",
+      "kelompok_bpom": "Non-BPOM (Buah Tropis)",
+      "sinonim_label_ocr": "mango, mangga, ekstrak mangga, mango puree",
+      "tipe_reaksi": "Dermatitis Kontak (Urushiol) / OAS",
+      "cross_reactivity": "Mete (cashew), pistachio, lateks",
+      "risiko_anafilaksis": "Rendah-Sedang",
+      "alternatif_aman": "Pir, apel kupas, atau melon"
+    },
+    {
+      "id": "M41",
+      "nama_makanan": "Bayam & Terong (Histamin Tinggi)",
+      "kelompok_bpom": "Non-BPOM (Histamin)",
+      "sinonim_label_ocr": "spinach, bayam, eggplant, terong, aubergine",
+      "tipe_reaksi": "Intoleransi Histamin (Flare Biduran)",
+      "cross_reactivity": "Tomat, alpukat, makanan fermentasi",
+      "risiko_anafilaksis": "Rendah",
+      "alternatif_aman": "Brokoli, wortel, labu siam, atau buncis"
+    },
+    {
+      "id": "M42",
+      "nama_makanan": "Jamur (Tiram, Kancing, Shiitake)",
+      "kelompok_bpom": "Non-BPOM (Fungi)",
+      "sinonim_label_ocr": "mushroom, jamur, shiitake, kaldu jamur, yeast extract",
+      "tipe_reaksi": "Alergi Fungi / Dermatitis Shiitake",
+      "cross_reactivity": "Spora jamur lingkungan, ragi",
+      "risiko_anafilaksis": "Rendah",
+      "alternatif_aman": "Kaldu sayur murni (wortel, seledri)"
+    },
+    {
+      "id": "M43",
+      "nama_makanan": "Rempah Hangat (Kayu Manis, Cengkeh)",
+      "kelompok_bpom": "Non-BPOM (Rempah)",
+      "sinonim_label_ocr": "cinnamon, kayu manis, clove, cengkeh, nutmeg, pala, cinnamal",
+      "tipe_reaksi": "Alergi Kontak Oral / Flare Kulit",
+      "cross_reactivity": "Balsam of Peru, eugenol, parfum skincare",
+      "risiko_anafilaksis": "Rendah",
+      "alternatif_aman": "Vanila murni, daun pandan, atau serai"
+    },
+    {
+      "id": "M44",
+      "nama_makanan": "Pemanis Buatan (Aspartam & Sukralosa)",
+      "kelompok_bpom": "Non-BPOM (Aditif)",
+      "sinonim_label_ocr": "aspartame, aspartam, sucralose, sukralosa, saccharin, acesulfame k",
+      "tipe_reaksi": "Intoleransi / Pemicu Biduran Kronis",
+      "cross_reactivity": "Aditif minuman kemasan",
+      "risiko_anafilaksis": "Rendah",
+      "alternatif_aman": "Stevia murni atau gula pasir secukupnya"
+    },
+    {
+      "id": "M45",
+      "nama_makanan": "Kacang Polong, Lentil & Buncis",
+      "kelompok_bpom": "Non-BPOM (Legum)",
+      "sinonim_label_ocr": "pea protein, kacang polong, lentil, chickpea, kacang hijau, buncis",
+      "tipe_reaksi": "Alergi Legum (Cross-Reactivity)",
+      "cross_reactivity": "Kacang tanah, kedelai, lupin",
+      "risiko_anafilaksis": "Sedang",
+      "alternatif_aman": "Protein beras, quinoa, atau biji bunga matahari"
+    },
+    {
+      "id": "M46",
+      "nama_makanan": "Gelatin (Sapi / Ikan)",
+      "kelompok_bpom": "Non-BPOM (Protein Hewani)",
+      "sinonim_label_ocr": "gelatin, gelatine, kolagen, collagen, marshmallow, gummy",
+      "tipe_reaksi": "Alergi Protein Hewani / Alpha-Gal",
+      "cross_reactivity": "Daging merah, ikan laut",
+      "risiko_anafilaksis": "Sedang",
+      "alternatif_aman": "Agar-agar rumput laut atau pektin buah"
+    }
+  ],
+  "skincare_inci": [
+    {
+      "id": "S01",
+      "nama_bahan_inci": "Fragrance / Parfum",
+      "alias_label_ocr": "fragrance, parfum, aroma, scent, perfume",
+      "fungsi_kosmetik": "Pewangi",
+      "kategori_risiko": "Alergen Kontak Utama",
+      "skor_risiko": 5,
+      "jenis_kulit_rentan": "Sensitif, Eksim, Rosacea",
+      "alternatif_aman": "Produk berlabel Fragrance-Free"
+    },
+    {
+      "id": "S02",
+      "nama_bahan_inci": "Methylisothiazolinone (MI)",
+      "alias_label_ocr": "methylisothiazolinone, MI, kathon",
+      "fungsi_kosmetik": "Pengawet",
+      "kategori_risiko": "Alergen Kontak Utama",
+      "skor_risiko": 5,
+      "jenis_kulit_rentan": "Semua kulit sensitif / DCA",
+      "alternatif_aman": "Phenoxyethanol (kadar aman), Ethylhexylglycerin"
+    },
+    {
+      "id": "S03",
+      "nama_bahan_inci": "Methylchloroisothiazolinone (MCI)",
+      "alias_label_ocr": "methylchloroisothiazolinone, MCI, kathon cg",
+      "fungsi_kosmetik": "Pengawet",
+      "kategori_risiko": "Alergen Kontak Utama",
+      "skor_risiko": 5,
+      "jenis_kulit_rentan": "Semua kulit sensitif / DCA",
+      "alternatif_aman": "Potassium Sorbate, Sodium Benzoate"
+    },
+    {
+      "id": "S04",
+      "nama_bahan_inci": "Linalool",
+      "alias_label_ocr": "linalool",
+      "fungsi_kosmetik": "Komponen Pewangi (Oksidatif)",
+      "kategori_risiko": "Alergen Kontak",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Sensitif, Eksim",
+      "alternatif_aman": "Formulasi bebas essential oil"
+    },
+    {
+      "id": "S05",
+      "nama_bahan_inci": "Limonene",
+      "alias_label_ocr": "limonene, d-limonene",
+      "fungsi_kosmetik": "Komponen Pewangi (Sitrus)",
+      "kategori_risiko": "Alergen Kontak",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Sensitif, Eksim",
+      "alternatif_aman": "Formulasi bebas citrus oil"
+    },
+    {
+      "id": "S06",
+      "nama_bahan_inci": "Citronellol",
+      "alias_label_ocr": "citronellol",
+      "fungsi_kosmetik": "Komponen Pewangi",
+      "kategori_risiko": "Alergen Kontak",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Sensitif, Eksim",
+      "alternatif_aman": "Fragrance-free moisturizer"
+    },
+    {
+      "id": "S07",
+      "nama_bahan_inci": "Geraniol",
+      "alias_label_ocr": "geraniol",
+      "fungsi_kosmetik": "Komponen Pewangi",
+      "kategori_risiko": "Alergen Kontak",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Sensitif, Eksim",
+      "alternatif_aman": "Fragrance-free skincare"
+    },
+    {
+      "id": "S08",
+      "nama_bahan_inci": "Eugenol",
+      "alias_label_ocr": "eugenol, isoeugenol",
+      "fungsi_kosmetik": "Komponen Pewangi (Cengkeh)",
+      "kategori_risiko": "Alergen Kontak",
+      "skor_risiko": 5,
+      "jenis_kulit_rentan": "Sensitif, DCA",
+      "alternatif_aman": "Hindari minyak cengkeh/rempah"
+    },
+    {
+      "id": "S09",
+      "nama_bahan_inci": "Cinnamal / Cinnamyl Alcohol",
+      "alias_label_ocr": "cinnamal, cinnamyl alcohol, cinnamic aldehyde",
+      "fungsi_kosmetik": "Komponen Pewangi (Kayu Manis)",
+      "kategori_risiko": "Alergen Kontak",
+      "skor_risiko": 5,
+      "jenis_kulit_rentan": "Sensitif, DCA",
+      "alternatif_aman": "Fragrance-free skincare"
+    },
+    {
+      "id": "S10",
+      "nama_bahan_inci": "Balsam of Peru",
+      "alias_label_ocr": "myroxylon pereirae, balsam of peru, peru balsam",
+      "fungsi_kosmetik": "Pewangi / Resinous",
+      "kategori_risiko": "Alergen Kontak Utama",
+      "skor_risiko": 5,
+      "jenis_kulit_rentan": "Sensitif, DCA",
+      "alternatif_aman": "Petrolatum murni, Squalane"
+    },
+    {
+      "id": "S11",
+      "nama_bahan_inci": "Essential Oil Peppermint / Menthol",
+      "alias_label_ocr": "mentha piperita, peppermint oil, menthol, eucalyptus",
+      "fungsi_kosmetik": "Sensasi Dingin / Pewangi",
+      "kategori_risiko": "Iritan & Alergen",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Sensitif, Rosacea, Eksim",
+      "alternatif_aman": "Centella Asiatica, Panthenol"
+    },
+    {
+      "id": "S12",
+      "nama_bahan_inci": "Essential Oil Lavender",
+      "alias_label_ocr": "lavandula angustifolia, lavender oil",
+      "fungsi_kosmetik": "Pewangi Alami",
+      "kategori_risiko": "Alergen Kontak",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Sensitif, Eksim",
+      "alternatif_aman": "Bisabolol, Allantoin"
+    },
+    {
+      "id": "S13",
+      "nama_bahan_inci": "Essential Oil Tea Tree",
+      "alias_label_ocr": "melaleuca alternifolia, tea tree oil",
+      "fungsi_kosmetik": "Antimikroba Jerawat",
+      "kategori_risiko": "Alergen Kontak (jika teroksidasi)",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Sensitif, Eksim",
+      "alternatif_aman": "Niacinamide, Azelaic Acid"
+    },
+    {
+      "id": "S14",
+      "nama_bahan_inci": "Citrus Essential Oils (Bergamot/Lemon)",
+      "alias_label_ocr": "citrus bergamia, citrus limon, bergamot oil, orange peel oil",
+      "fungsi_kosmetik": "Pewangi / Pencerah",
+      "kategori_risiko": "Fototoksik & Alergen",
+      "skor_risiko": 5,
+      "jenis_kulit_rentan": "Sensitif, Fotodermatitis",
+      "alternatif_aman": "Vitamin C derivatif lembut (SAP/MAP)"
+    },
+    {
+      "id": "S15",
+      "nama_bahan_inci": "DMDM Hydantoin",
+      "alias_label_ocr": "dmdm hydantoin",
+      "fungsi_kosmetik": "Pengawet (Formaldehyde Releaser)",
+      "kategori_risiko": "Alergen Kontak",
+      "skor_risiko": 5,
+      "jenis_kulit_rentan": "Sensitif, DCA",
+      "alternatif_aman": "Phenoxyethanol, Caprylyl Glycol"
+    },
+    {
+      "id": "S16",
+      "nama_bahan_inci": "Imidazolidinyl / Diazolidinyl Urea",
+      "alias_label_ocr": "imidazolidinyl urea, diazolidinyl urea",
+      "fungsi_kosmetik": "Pengawet (Formaldehyde Releaser)",
+      "kategori_risiko": "Alergen Kontak",
+      "skor_risiko": 5,
+      "jenis_kulit_rentan": "Sensitif, DCA",
+      "alternatif_aman": "Ethylhexylglycerin"
+    },
+    {
+      "id": "S17",
+      "nama_bahan_inci": "Quaternium-15",
+      "alias_label_ocr": "quaternium-15",
+      "fungsi_kosmetik": "Pengawet (Formaldehyde Releaser)",
+      "kategori_risiko": "Alergen Kontak Utama",
+      "skor_risiko": 5,
+      "jenis_kulit_rentan": "Sensitif, DCA",
+      "alternatif_aman": "Pengawet non-formaldehyde"
+    },
+    {
+      "id": "S18",
+      "nama_bahan_inci": "Sodium Lauryl Sulfate (SLS)",
+      "alias_label_ocr": "sodium lauryl sulfate, sls",
+      "fungsi_kosmetik": "Surfaktan Pembersih",
+      "kategori_risiko": "Iritan Kuat (DKI)",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Kering, Eksim, Sensitif",
+      "alternatif_aman": "Coco-Glucoside, Sodium Cocoyl Isethionate"
+    },
+    {
+      "id": "S19",
+      "nama_bahan_inci": "Sodium Laureth Sulfate (SLES)",
+      "alias_label_ocr": "sodium laureth sulfate, sles",
+      "fungsi_kosmetik": "Surfaktan Pembersih",
+      "kategori_risiko": "Iritan Sedang",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Eksim, Sangat Kering",
+      "alternatif_aman": "Decyl Glucoside, Lauryl Glucoside"
+    },
+    {
+      "id": "S20",
+      "nama_bahan_inci": "Cocamidopropyl Betaine (CAPB)",
+      "alias_label_ocr": "cocamidopropyl betaine",
+      "fungsi_kosmetik": "Surfaktan Sekunder",
+      "kategori_risiko": "Alergen Kontak",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Sensitif, Kelopak Mata",
+      "alternatif_aman": "Polyglyceryl-4 Laurate, Amino acid cleanser"
+    },
+    {
+      "id": "S21",
+      "nama_bahan_inci": "Alcohol Denat / SD Alcohol",
+      "alias_label_ocr": "alcohol denat, sd alcohol, ethanol, isopropyl alcohol",
+      "fungsi_kosmetik": "Pelarut / Penyerap Cepat",
+      "kategori_risiko": "Iritan / Pengering Barrier",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Kering, Eksim, Rosacea",
+      "alternatif_aman": "Glycerin, Butylene Glycol"
+    },
+    {
+      "id": "S22",
+      "nama_bahan_inci": "Witch Hazel (Distilasi Alkohol)",
+      "alias_label_ocr": "hamamelis virginiana, witch hazel",
+      "fungsi_kosmetik": "Astringent / Toner",
+      "kategori_risiko": "Iritan (Tannin/Alkohol)",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Kering, Rosacea, Sensitif",
+      "alternatif_aman": "Centella Asiatica, Mugwort, Green Tea"
+    },
+    {
+      "id": "S23",
+      "nama_bahan_inci": "Parabens (Methyl/Propyl/Butylparaben)",
+      "alias_label_ocr": "methylparaben, propylparaben, butylparaben, ethylparaben",
+      "fungsi_kosmetik": "Pengawet",
+      "kategori_risiko": "Alergen Kontak (Rendah-Sedang)",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Kulit Rusak / Eksim Terbuka",
+      "alternatif_aman": "Caprylyl Glycol, Pentylene Glycol"
+    },
+    {
+      "id": "S24",
+      "nama_bahan_inci": "Propylene Glycol",
+      "alias_label_ocr": "propylene glycol",
+      "fungsi_kosmetik": "Humektan / Pelarut",
+      "kategori_risiko": "Iritan & Alergen",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Eksim, Sensitif",
+      "alternatif_aman": "Glycerin, Propanediol, Butylene Glycol"
+    },
+    {
+      "id": "S25",
+      "nama_bahan_inci": "Lanolin / Wool Alcohol",
+      "alias_label_ocr": "lanolin, wool alcohol, lanolin alcohol, acetylated lanolin",
+      "fungsi_kosmetik": "Emolien / Pelembap",
+      "kategori_risiko": "Alergen Kontak",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Eksim, Sensitif",
+      "alternatif_aman": "Shea Butter, Squalane, Petrolatum"
+    },
+    {
+      "id": "S26",
+      "nama_bahan_inci": "p-Phenylenediamine (PPD)",
+      "alias_label_ocr": "p-phenylenediamine, ppd, phenylenediamine",
+      "fungsi_kosmetik": "Pewarna Rambut / Henna Hitam",
+      "kategori_risiko": "Alergen Kontak Berat",
+      "skor_risiko": 5,
+      "jenis_kulit_rentan": "Semua kulit (risiko bengkak wajah)",
+      "alternatif_aman": "Pewarna rambut bebas PPD / henna murni"
+    },
+    {
+      "id": "S27",
+      "nama_bahan_inci": "Oxybenzone (Benzophenone-3)",
+      "alias_label_ocr": "oxybenzone, benzophenone-3",
+      "fungsi_kosmetik": "UV Filter Kimia",
+      "kategori_risiko": "Alergen Foto-Kontak",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Sensitif, Fotodermatitis",
+      "alternatif_aman": "Zinc Oxide, Titanium Dioxide (Mineral)"
+    },
+    {
+      "id": "S28",
+      "nama_bahan_inci": "Avobenzone",
+      "alias_label_ocr": "avobenzone, butyl methoxydibenzoylmethane",
+      "fungsi_kosmetik": "UV Filter Kimia",
+      "kategori_risiko": "Iritan Mata / Foto-Alergen",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Sensitif, Area Mata",
+      "alternatif_aman": "Zinc Oxide, Tinosorb S/M"
+    },
+    {
+      "id": "S29",
+      "nama_bahan_inci": "Octocrylene",
+      "alias_label_ocr": "octocrylene",
+      "fungsi_kosmetik": "UV Filter Kimia",
+      "kategori_risiko": "Alergen Kontak",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Sensitif, Anak-anak",
+      "alternatif_aman": "Zinc Oxide, Titanium Dioxide"
+    },
+    {
+      "id": "S30",
+      "nama_bahan_inci": "Retinol / Tretinoin / Retinoids",
+      "alias_label_ocr": "retinol, tretinoin, retinaldehyde, adapalene, retinyl palmitate",
+      "fungsi_kosmetik": "Anti-Aging / Jerawat",
+      "kategori_risiko": "Iritan Kuat (Retinoid Burn)",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Sensitif, Eksim, Rosacea, Hamil",
+      "alternatif_aman": "Bakuchiol, Peptide, Niacinamide"
+    },
+    {
+      "id": "S31",
+      "nama_bahan_inci": "Glycolic Acid (AHA)",
+      "alias_label_ocr": "glycolic acid",
+      "fungsi_kosmetik": "Eksfolian Kimia",
+      "kategori_risiko": "Iritan (Over-exfoliation)",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Sensitif, Rosacea, Barrier Rusak",
+      "alternatif_aman": "PHA (Gluconolactone), Mandelic Acid"
+    },
+    {
+      "id": "S32",
+      "nama_bahan_inci": "Salicylic Acid (BHA)",
+      "alias_label_ocr": "salicylic acid, beta hydroxy acid",
+      "fungsi_kosmetik": "Eksfolian Pori / Jerawat",
+      "kategori_risiko": "Iritan (jika tinggi) / Alergi Aspirin",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Sangat Kering, Alergi Salisilat",
+      "alternatif_aman": "LHA, Niacinamide, Azelaic Acid"
+    },
+    {
+      "id": "S33",
+      "nama_bahan_inci": "Benzoyl Peroxide",
+      "alias_label_ocr": "benzoyl peroxide",
+      "fungsi_kosmetik": "Antibakteri Jerawat",
+      "kategori_risiko": "Iritan & Alergen Kontak",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Sensitif, Kering",
+      "alternatif_aman": "Azelaic Acid, Sulfur lembut"
+    },
+    {
+      "id": "S34",
+      "nama_bahan_inci": "Hydroquinone",
+      "alias_label_ocr": "hydroquinone",
+      "fungsi_kosmetik": "Pencerah Flek (Obat Keras)",
+      "kategori_risiko": "Iritan / Okronosis",
+      "skor_risiko": 5,
+      "jenis_kulit_rentan": "Sensitif (Wajib Resep Dokter)",
+      "alternatif_aman": "Tranexamic Acid, Alpha Arbutin, Azelaic Acid"
+    },
+    {
+      "id": "S35",
+      "nama_bahan_inci": "Merkuri (Ilegal / Berbahaya)",
+      "alias_label_ocr": "mercury, merkuri, mercurous chloride, ammoniated mercury",
+      "fungsi_kosmetik": "Pemutih Ilegal (Dilarang BPOM)",
+      "kategori_risiko": "Toksik & Alergen Berat",
+      "skor_risiko": 5,
+      "jenis_kulit_rentan": "BERBAHAYA UNTUK SEMUA KULIT",
+      "alternatif_aman": "HENTIKAN SEGERA; pakai produk berizin BPOM"
+    },
+    {
+      "id": "S36",
+      "nama_bahan_inci": "Steroid Topikal Tanpa Resep",
+      "alias_label_ocr": "clobetasol, betamethasone, hydrocortisone, triamcinolone",
+      "fungsi_kosmetik": "Anti-inflamasi (Obat Keras)",
+      "kategori_risiko": "Atrofi Kulit / Steroid Acne",
+      "skor_risiko": 5,
+      "jenis_kulit_rentan": "Wajah (TSW jika disalahgunakan)",
+      "alternatif_aman": "Gunakan HANYA sesuai resep dokter"
+    },
+    {
+      "id": "S37",
+      "nama_bahan_inci": "Coconut Oil (Cocos Nucifera)",
+      "alias_label_ocr": "cocos nucifera, coconut oil",
+      "fungsi_kosmetik": "Emolien",
+      "kategori_risiko": "Komedogenik Tinggi",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Berminyak, Acne-Prone",
+      "alternatif_aman": "Squalane, Jojoba Oil, Sunflower Seed Oil"
+    },
+    {
+      "id": "S38",
+      "nama_bahan_inci": "Isopropyl Myristate",
+      "alias_label_ocr": "isopropyl myristate",
+      "fungsi_kosmetik": "Emolien / Pelarut",
+      "kategori_risiko": "Komedogenik Tinggi",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Acne-Prone, Berminyak",
+      "alternatif_aman": "Caprylic/Capric Triglyceride"
+    },
+    {
+      "id": "S39",
+      "nama_bahan_inci": "Cocoa Butter",
+      "alias_label_ocr": "theobroma cacao seed butter, cocoa butter",
+      "fungsi_kosmetik": "Emolien Berat",
+      "kategori_risiko": "Komedogenik",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Acne-Prone (Wajah)",
+      "alternatif_aman": "Shea Butter (non-comedogenic), Ceramide"
+    },
+    {
+      "id": "S40",
+      "nama_bahan_inci": "Algae Extract / Carrageenan",
+      "alias_label_ocr": "algae extract, carrageenan, laminaria",
+      "fungsi_kosmetik": "Humektan / Pengental",
+      "kategori_risiko": "Komedogenik (sebagian)",
+      "skor_risiko": 2,
+      "jenis_kulit_rentan": "Acne-Prone",
+      "alternatif_aman": "Hyaluronic Acid, Glycerin"
+    },
+    {
+      "id": "S41",
+      "nama_bahan_inci": "BHT / BHA (Butylated Hydroxytoluene)",
+      "alias_label_ocr": "bht, bha, butylated hydroxytoluene, butylated hydroxyanisole",
+      "fungsi_kosmetik": "Antioksidan / Pengawet",
+      "kategori_risiko": "Alergen Kontak (Jarang)",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Sensitif, DCA",
+      "alternatif_aman": "Tocopherol (Vitamin E)"
+    },
+    {
+      "id": "S42",
+      "nama_bahan_inci": "Propolis / Beeswax",
+      "alias_label_ocr": "propolis, cera alba, beeswax",
+      "fungsi_kosmetik": "Penutrisi / Emolien",
+      "kategori_risiko": "Alergen Kontak (Alergi Lebah)",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Alergi Produk Lebah / Sensitif",
+      "alternatif_aman": "Candelilla Wax, Ceramide, Squalane"
+    },
+    {
+      "id": "S43",
+      "nama_bahan_inci": "Rosin / Colophony",
+      "alias_label_ocr": "colophony, rosin, abietic acid",
+      "fungsi_kosmetik": "Perekat (Maskara/Waxing)",
+      "kategori_risiko": "Alergen Kontak Utama",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Sensitif, Area Mata",
+      "alternatif_aman": "Kosmetik bebas rosin"
+    },
+    {
+      "id": "S44",
+      "nama_bahan_inci": "Nickel / Cobalt (Kontaminan Pigmen)",
+      "alias_label_ocr": "nickel, cobalt, ci 77499 (trace)",
+      "fungsi_kosmetik": "Kontaminan Logam / Pigmen",
+      "kategori_risiko": "Alergen Kontak Utama",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Alergi Logam / Kelopak Mata",
+      "alternatif_aman": "Kosmetik tested nickel-free"
+    },
+    {
+      "id": "S45",
+      "nama_bahan_inci": "Sodium Sulfite / Metabisulfite",
+      "alias_label_ocr": "sodium sulfite, sodium metabisulfite",
+      "fungsi_kosmetik": "Antioksidan / Pewarna Rambut",
+      "kategori_risiko": "Alergen Kontak",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Sensitif, Asma Sulfit",
+      "alternatif_aman": "Tocopherol, Ascorbyl Palmitate"
+    },
+    {
+      "id": "S46",
+      "nama_bahan_inci": "Phenoxyethanol",
+      "alias_label_ocr": "phenoxyethanol, 2-phenoxyethanol",
+      "fungsi_kosmetik": "Pengawet",
+      "kategori_risiko": "Iritan / Alergen Ringan",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Sangat Sensitif, Eksim, Bayi",
+      "alternatif_aman": "Ethylhexylglycerin, 1,2-Hexanediol"
+    },
+    {
+      "id": "S47",
+      "nama_bahan_inci": "Chlorphenesin",
+      "alias_label_ocr": "chlorphenesin",
+      "fungsi_kosmetik": "Pengawet Antimikroba",
+      "kategori_risiko": "Iritan / Alergen Kontak",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Sensitif, Dermatitis Kontak",
+      "alternatif_aman": "Caprylyl Glycol, Pentylene Glycol"
+    },
+    {
+      "id": "S48",
+      "nama_bahan_inci": "Benzyl Alcohol",
+      "alias_label_ocr": "benzyl alcohol",
+      "fungsi_kosmetik": "Pengawet / Pelarut Pewangi",
+      "kategori_risiko": "Alergen Pewangi (EU 26)",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Sensitif, Alergi Parfum",
+      "alternatif_aman": "Pentylene Glycol, Propanediol"
+    },
+    {
+      "id": "S49",
+      "nama_bahan_inci": "Benzyl Salicylate",
+      "alias_label_ocr": "benzyl salicylate",
+      "fungsi_kosmetik": "Pewangi / UV Absorber",
+      "kategori_risiko": "Alergen Pewangi (EU 26)",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Alergi Parfum, Dermatitis Kontak",
+      "alternatif_aman": "Formula Fragrance-Free"
+    },
+    {
+      "id": "S50",
+      "nama_bahan_inci": "Hydroxycitronellal",
+      "alias_label_ocr": "hydroxycitronellal",
+      "fungsi_kosmetik": "Pewangi Sintetis",
+      "kategori_risiko": "Alergen Pewangi (EU 26)",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Alergi Parfum, Eksim",
+      "alternatif_aman": "Formula Fragrance-Free"
+    },
+    {
+      "id": "S51",
+      "nama_bahan_inci": "Coumarin",
+      "alias_label_ocr": "coumarin",
+      "fungsi_kosmetik": "Pewangi",
+      "kategori_risiko": "Alergen Pewangi (EU 26)",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Alergi Parfum, Sensitif",
+      "alternatif_aman": "Formula Fragrance-Free"
+    },
+    {
+      "id": "S52",
+      "nama_bahan_inci": "Isoeugenol",
+      "alias_label_ocr": "isoeugenol",
+      "fungsi_kosmetik": "Pewangi Rempah",
+      "kategori_risiko": "Alergen Kontak Kuat",
+      "skor_risiko": 5,
+      "jenis_kulit_rentan": "Alergi Parfum, Dermatitis Kontak",
+      "alternatif_aman": "Formula Fragrance-Free"
+    },
+    {
+      "id": "S53",
+      "nama_bahan_inci": "Octinoxate (Ethylhexyl Methoxycinnamate)",
+      "alias_label_ocr": "octinoxate, ethylhexyl methoxycinnamate, octyl methoxycinnamate",
+      "fungsi_kosmetik": "Filter UV Kimia",
+      "kategori_risiko": "Fotoalergen / Iritan",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Sensitif, Rosacea, Melasma",
+      "alternatif_aman": "Zinc Oxide, Titanium Dioxide, Tinosorb S"
+    },
+    {
+      "id": "S54",
+      "nama_bahan_inci": "Homosalate",
+      "alias_label_ocr": "homosalate",
+      "fungsi_kosmetik": "Filter UV Kimia",
+      "kategori_risiko": "Iritan Mata & Kulit",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Sensitif, Area Mata",
+      "alternatif_aman": "Zinc Oxide, Uvinul A Plus"
+    },
+    {
+      "id": "S55",
+      "nama_bahan_inci": "Octisalate (Ethylhexyl Salicylate)",
+      "alias_label_ocr": "octisalate, ethylhexyl salicylate",
+      "fungsi_kosmetik": "Filter UV Kimia",
+      "kategori_risiko": "Iritan Ringan / Alergen Salisilat",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Alergi Aspirin/Salisilat, Sensitif",
+      "alternatif_aman": "Zinc Oxide, Titanium Dioxide"
+    },
+    {
+      "id": "S56",
+      "nama_bahan_inci": "Triclosan",
+      "alias_label_ocr": "triclosan",
+      "fungsi_kosmetik": "Antibakteri Sabun/Pasta Gigi",
+      "kategori_risiko": "Iritan / Alergen Kontak",
+      "skor_risiko": 4,
+      "jenis_kulit_rentan": "Sensitif, Eksim, Barrier Rusak",
+      "alternatif_aman": "Sabun lembut bebas antibakteri keras"
+    },
+    {
+      "id": "S57",
+      "nama_bahan_inci": "Formaldehyde / Formalin",
+      "alias_label_ocr": "formaldehyde, formalin, methylene glycol",
+      "fungsi_kosmetik": "Pengawet / Pelurus Rambut",
+      "kategori_risiko": "Alergen Kontak Sangat Kuat",
+      "skor_risiko": 5,
+      "jenis_kulit_rentan": "Semua Jenis Kulit, Dermatitis Kontak",
+      "alternatif_aman": "Pengawet bebas formaldehida (Caprylyl Glycol)"
+    },
+    {
+      "id": "S58",
+      "nama_bahan_inci": "Sodium Benzoate (Topikal)",
+      "alias_label_ocr": "sodium benzoate",
+      "fungsi_kosmetik": "Pengawet",
+      "kategori_risiko": "Iritan / Urtikaria Kontak",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Rosacea, Biduran, Sensitif",
+      "alternatif_aman": "1,2-Hexanediol, Leuconostoc Ferment"
+    },
+    {
+      "id": "S59",
+      "nama_bahan_inci": "Potassium Sorbate (Topikal)",
+      "alias_label_ocr": "potassium sorbate, sorbic acid",
+      "fungsi_kosmetik": "Pengawet",
+      "kategori_risiko": "Iritan / Flushing Ringan",
+      "skor_risiko": 3,
+      "jenis_kulit_rentan": "Sensitif, Rosacea",
+      "alternatif_aman": "1,2-Hexanediol, Ethylhexylglycerin"
+    },
+    {
+      "id": "S60",
+      "nama_bahan_inci": "Cetyl / Stearyl Alcohol",
+      "alias_label_ocr": "cetyl alcohol, stearyl alcohol, cetearyl alcohol",
+      "fungsi_kosmetik": "Emulsifier / Emolien",
+      "kategori_risiko": "Komedogenik / Alergen Jarang",
+      "skor_risiko": 2,
+      "jenis_kulit_rentan": "Acne-Prone, Fungal Acne",
+      "alternatif_aman": "Squalane, Glycerin, Panthenol"
+    },
+    {
+      "id": "S61",
+      "nama_bahan_inci": "Mineral Oil / Petrolatum",
+      "alias_label_ocr": "mineral oil, paraffinum liquidum, petrolatum",
+      "fungsi_kosmetik": "Oklusif Berat",
+      "kategori_risiko": "Komedogenik / Perangkap Panas",
+      "skor_risiko": 2,
+      "jenis_kulit_rentan": "Acne-Prone, Biang Keringat",
+      "alternatif_aman": "Squalane, Dimethicone ringan, Ceramide"
+    }
+  ],
+  "rules": [
+    {
+      "rule_id": "R01",
+      "target_penyakit_id": "D01",
+      "indikator_wajib": "G01,G10",
+      "indikator_pendukung": "G07,G08,G32",
+      "pemicu_terkait": "S01,S02,S03,S15,S26",
+      "cf_pakar": 0.88,
+      "penjelasan_hasil": "Ruam di area kontak yang muncul lambat (1-3 hari) sangat khas Dermatitis Kontak Alergi."
+    },
+    {
+      "rule_id": "R02",
+      "target_penyakit_id": "D02",
+      "indikator_wajib": "G01,G05",
+      "indikator_pendukung": "G28,G32",
+      "pemicu_terkait": "S18,S19,S21,S30,S31",
+      "cf_pakar": 0.85,
+      "penjelasan_hasil": "Rasa perih/terbakar cepat di area paparan produk/deterjen mengarah ke Dermatitis Kontak Iritan."
+    },
+    {
+      "rule_id": "R03",
+      "target_penyakit_id": "D03",
+      "indikator_wajib": "G03,G06",
+      "indikator_pendukung": "G15,G34",
+      "pemicu_terkait": "S01,S18,S21,M06,M07",
+      "cf_pakar": 0.9,
+      "penjelasan_hasil": "Kulit kering bersisik kronis di lipatan tubuh + riwayat atopi merupakan pola klasik Dermatitis Atopik."
+    },
+    {
+      "rule_id": "R04",
+      "target_penyakit_id": "D04",
+      "indikator_wajib": "G02",
+      "indikator_pendukung": "G09,G12,G16",
+      "pemicu_terkait": "M01,M02,M05,M08,M09",
+      "cf_pakar": 0.9,
+      "penjelasan_hasil": "Bentol menonjol gatal berpindah-pindah (<6 minggu) merupakan tanda utama Urtikaria Akut."
+    },
+    {
+      "rule_id": "R05",
+      "target_penyakit_id": "D05",
+      "indikator_wajib": "G02,G30",
+      "indikator_pendukung": "G12,G34",
+      "pemicu_terkait": "M23,M24,M25,M29",
+      "cf_pakar": 0.85,
+      "penjelasan_hasil": "Biduran berulang >6 minggu mengarah pada Urtikaria Kronis Spontan; perlu evaluasi dokter."
+    },
+    {
+      "rule_id": "R06",
+      "target_penyakit_id": "D06",
+      "indikator_wajib": "G12",
+      "indikator_pendukung": "G02,G09,G36",
+      "pemicu_terkait": "M01,M08,M09,M12",
+      "cf_pakar": 0.95,
+      "penjelasan_hasil": "Pembengkakan bibir/kelopak mata/lidah adalah Angioedema; pantau ketat jalan napas."
+    },
+    {
+      "rule_id": "R07",
+      "target_penyakit_id": "D07",
+      "indikator_wajib": "G09",
+      "indikator_pendukung": "G02,G11,G12,G31",
+      "pemicu_terkait": "M01,M02,M04,M05,M06,M07,M08,M09,M10,M11",
+      "cf_pakar": 0.92,
+      "penjelasan_hasil": "Gejala kulit/mulut muncul cepat (<2 jam) pasca makan kuat mengarah ke Alergi Makanan."
+    },
+    {
+      "rule_id": "R08",
+      "target_penyakit_id": "D08",
+      "indikator_wajib": "G13",
+      "indikator_pendukung": "G02,G38",
+      "pemicu_terkait": "M25,S36",
+      "cf_pakar": 0.88,
+      "penjelasan_hasil": "Ruam simetris menyebar setelah konsumsi obat baru mengarah ke Erupsi Obat Alergik."
+    },
+    {
+      "rule_id": "R09",
+      "target_penyakit_id": "D09",
+      "indikator_wajib": "G39",
+      "indikator_pendukung": "G13,G38",
+      "pemicu_terkait": "S35,S36",
+      "cf_pakar": 1.0,
+      "penjelasan_hasil": "Kulit melepuh luas + erosi bibir/mata adalah tanda bahaya SJS/TEN (DARURAT IGD)."
+    },
+    {
+      "rule_id": "R10",
+      "target_penyakit_id": "D10",
+      "indikator_wajib": "G08,G10",
+      "indikator_pendukung": "G01",
+      "pemicu_terkait": "S44,M19",
+      "cf_pakar": 0.92,
+      "penjelasan_hasil": "Ruam lambat di area perhiasan/jam tangan/gesper sangat spesifik untuk Alergi Logam (Nikel)."
+    },
+    {
+      "rule_id": "R11",
+      "target_penyakit_id": "D11",
+      "indikator_wajib": "G07,G32",
+      "indikator_pendukung": "G01,G05,G10,G40",
+      "pemicu_terkait": "S01,S02,S04,S05,S11,S12,S14,S15",
+      "cf_pakar": 0.88,
+      "penjelasan_hasil": "Kemerahan/gatal di wajah setelah skincare baru mengarah ke Alergi/Iritasi Kosmetik."
+    },
+    {
+      "rule_id": "R12",
+      "target_penyakit_id": "D12",
+      "indikator_wajib": "G29",
+      "indikator_pendukung": "G01,G02,G10",
+      "pemicu_terkait": "M21",
+      "cf_pakar": 0.92,
+      "penjelasan_hasil": "Reaksi pasca kontak sarung tangan karet/lateks khas Alergi Lateks (waspada buah pisang/alpukat/kiwi)."
+    },
+    {
+      "rule_id": "R13",
+      "target_penyakit_id": "D13",
+      "indikator_wajib": "G16",
+      "indikator_pendukung": "G02,G12",
+      "pemicu_terkait": "M29",
+      "cf_pakar": 0.92,
+      "penjelasan_hasil": "Bentol gatal yang muncul setelah paparan udara/air dingin khas Cold Urticaria."
+    },
+    {
+      "rule_id": "R14",
+      "target_penyakit_id": "D14",
+      "indikator_wajib": "G17",
+      "indikator_pendukung": "G01,G07,G40",
+      "pemicu_terkait": "S14,S27,S28,S29",
+      "cf_pakar": 0.88,
+      "penjelasan_hasil": "Ruam terbatas di area terpapar UV mengarah ke Fotodermatitis / Alergi Matahari."
+    },
+    {
+      "rule_id": "R15",
+      "target_penyakit_id": "D15",
+      "indikator_wajib": "G14",
+      "indikator_pendukung": "G03,G06,G15",
+      "pemicu_terkait": "M01,M02",
+      "cf_pakar": 0.85,
+      "penjelasan_hasil": "Bersin pagi + riwayat atopi/flare kulit mengarah pada Alergi Tungau Debu Rumah."
+    },
+    {
+      "rule_id": "R16",
+      "target_penyakit_id": "D16",
+      "indikator_wajib": "G04",
+      "indikator_pendukung": "G15,G28,G34",
+      "pemicu_terkait": "S18,S44",
+      "cf_pakar": 0.9,
+      "penjelasan_hasil": "Lenting kecil berisi cairan bening di sisi jari/telapak khas Eksim Dishidrotik."
+    },
+    {
+      "rule_id": "R17",
+      "target_penyakit_id": "D17",
+      "indikator_wajib": "G20",
+      "indikator_pendukung": "G07",
+      "pemicu_terkait": "S37,S39",
+      "cf_pakar": 0.88,
+      "penjelasan_hasil": "Sisik berminyak kekuningan di kulit kepala/alis/hidung khas Dermatitis Seboroik."
+    },
+    {
+      "rule_id": "R18",
+      "target_penyakit_id": "D18",
+      "indikator_wajib": "G22",
+      "indikator_pendukung": "G03,G33",
+      "pemicu_terkait": "S18,S21",
+      "cf_pakar": 0.85,
+      "penjelasan_hasil": "Bercak bulat seperti koin sangat gatal di tungkai/lengan khas Dermatitis Numularis."
+    },
+    {
+      "rule_id": "R19",
+      "target_penyakit_id": "D19",
+      "indikator_wajib": "G27",
+      "indikator_pendukung": "G03,G15",
+      "pemicu_terkait": "S01,S18",
+      "cf_pakar": 0.85,
+      "penjelasan_hasil": "Benjolan keras gatal kronis di area garukan mengarah ke Prurigo Nodularis."
+    },
+    {
+      "rule_id": "R20",
+      "target_penyakit_id": "D20",
+      "indikator_wajib": "G23",
+      "indikator_pendukung": "G05,G07",
+      "pemicu_terkait": "M23,M28,M29,M30,S01,S11,S21,S22",
+      "cf_pakar": 0.88,
+      "penjelasan_hasil": "Kemerahan menetap wajah tengah yang flare saat panas/pedas khas Rosacea."
+    },
+    {
+      "rule_id": "R21",
+      "target_penyakit_id": "D21",
+      "indikator_wajib": "G18",
+      "indikator_pendukung": "G34",
+      "pemicu_terkait": "S36",
+      "cf_pakar": 0.92,
+      "penjelasan_hasil": "Bercak melingkar tepi aktif dengan tengah tenang sangat khas Infeksi Jamur (Tinea)."
+    },
+    {
+      "rule_id": "R22",
+      "target_penyakit_id": "D22",
+      "indikator_wajib": "G19",
+      "indikator_pendukung": "G04",
+      "pemicu_terkait": "",
+      "cf_pakar": 0.92,
+      "penjelasan_hasil": "Gatal hebat malam hari + menular serumah sangat khas Skabies (Kudis)."
+    },
+    {
+      "rule_id": "R23",
+      "target_penyakit_id": "D23",
+      "indikator_wajib": "G24",
+      "indikator_pendukung": "G07,G32",
+      "pemicu_terkait": "S37,S38,S39,S40,M07",
+      "cf_pakar": 0.88,
+      "penjelasan_hasil": "Komedo + bintil jerawat mengarah ke Acne Vulgaris (cek bahan komedogenik skincare)."
+    },
+    {
+      "rule_id": "R24",
+      "target_penyakit_id": "D24",
+      "indikator_wajib": "G21",
+      "indikator_pendukung": "G03",
+      "pemicu_terkait": "",
+      "cf_pakar": 0.9,
+      "penjelasan_hasil": "Plak merah tebal bersisik keperakan di siku/lutut khas Psoriasis Vulgaris."
+    },
+    {
+      "rule_id": "R25",
+      "target_penyakit_id": "D25",
+      "indikator_wajib": "G25",
+      "indikator_pendukung": "G34",
+      "pemicu_terkait": "S37,S39",
+      "cf_pakar": 0.85,
+      "penjelasan_hasil": "Bintil kecil saat kepanasan/berkeringat mengarah ke Biang Keringat (Miliaria)."
+    },
+    {
+      "rule_id": "R26",
+      "target_penyakit_id": "D26",
+      "indikator_wajib": "G26",
+      "indikator_pendukung": "G38",
+      "pemicu_terkait": "",
+      "cf_pakar": 0.95,
+      "penjelasan_hasil": "Lenting berkelompok unilateral (satu sisi) + nyeri panas khas Herpes Zoster (perlu antivirus <72 jam)."
+    }
+  ],
+  "red_flags": [
+    {
+      "id": "F01",
+      "gejala_kritis": "Sesak napas, napas berbunyi mengi, atau rasa tercekat di tenggorokan",
+      "tingkat": "Darurat Kritis",
+      "bahaya": "Risiko anafilaksis yang menyumbat jalan napas",
+      "tindakan_segera": "Segera panggil ambulans 112/118 atau bawa ke IGD terdekat."
+    },
+    {
+      "id": "F02",
+      "gejala_kritis": "Bibir, lidah, atau langit-langit mulut membengkak tebal (angioedema)",
+      "tingkat": "Darurat Kritis",
+      "bahaya": "Pembengkakan dapat menjalar menutup saluran pernapasan",
+      "tindakan_segera": "Segera ke IGD untuk penanganan medis darurat."
+    },
+    {
+      "id": "F03",
+      "gejala_kritis": "Pusing berat mendadak, pandangan gelap, lemas lunglai, atau pingsan",
+      "tingkat": "Darurat Kritis",
+      "bahaya": "Penurunan tekanan darah drastis (syok anafilaksis)",
+      "tindakan_segera": "Baringkan pasien dengan posisi kaki lebih tinggi, jangan beri minum saat pingsan, panggil bantuan medis."
+    },
+    {
+      "id": "F04",
+      "gejala_kritis": "Ruam merah merata di tubuh disertai demam tinggi > 38.5C",
+      "tingkat": "Perlu Penanganan Cepat",
+      "bahaya": "Tanda infeksi sistemik atau reaksi obat berat (DRESS)",
+      "tindakan_segera": "Periksakan ke dokter/IGD dalam < 24 jam."
+    },
+    {
+      "id": "F05",
+      "gejala_kritis": "Kulit melepuh luas seperti luka bakar & sariawan parah di bibir/mata",
+      "tingkat": "Darurat Kritis",
+      "bahaya": "Kecurigaan Sindrom Stevens-Johnson (SJS) / TEN",
+      "tindakan_segera": "Wajib rawat inap dan evaluasi intensif dokter spesialis kulit di IGD."
+    },
+    {
+      "id": "F06",
+      "gejala_kritis": "Lenting berkelompok satu sisi tubuh mengenai area mata/dahi",
+      "tingkat": "Perlu Penanganan Cepat",
+      "bahaya": "Herpes Zoster Ophthalmicus (risiko gangguan penglihatan)",
+      "tindakan_segera": "Segera ke dokter/IGD dalam < 72 jam untuk terapi antivirus."
+    }
   ],
   "disclaimer": "Hasil identifikasi ini BUKAN diagnosis medis. Selalu konsultasikan dengan dokter untuk diagnosis akurat."
 }

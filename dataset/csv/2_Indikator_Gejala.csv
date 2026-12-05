@@ -1,0 +1,41 @@
+id,nama_gejala,kategori_gejala,pertanyaan_user,bobot_cf,is_red_flag,tindakan_darurat
+G01,Ruam merah di area kontak langsung,Visual,Apakah ruam merah muncul persis di area yang bersentuhan dengan benda/produk tertentu?,0.85,Tidak,
+G02,Bentol menonjol gatal berpindah-pindah (biduran),Visual,Apakah muncul bentol merah/pucat menonjol sangat gatal yang berpindah-pindah tempat?,0.9,Tidak,
+G03,"Kulit sangat kering, bersisik, dan gatal kronis",Visual,"Apakah kulit terasa sangat kering, bersisik, dan sering kambuh gatal?",0.8,Tidak,
+G04,Lenting kecil berisi cairan bening di jari/telapak,Visual,Apakah ada lenting kecil berisi cairan di sela/sisi jari atau telapak tangan/kaki?,0.85,Tidak,
+G05,"Kulit perih, terasa terbakar, atau kencang setelah pakai produk",Sensorik,"Apakah kulit terasa perih, panas, atau ketarik tidak lama setelah memakai produk?",0.8,Tidak,
+G06,Ruam di lipatan siku atau belakang lutut,Lokasi,"Apakah ruam sering muncul di lipatan siku, belakang lutut, atau leher?",0.85,Tidak,
+G07,"Ruam di wajah, kelopak mata, atau garis rambut",Lokasi,"Apakah keluhan muncul di wajah, kelopak mata, atau sekitar garis rambut?",0.75,Tidak,
+G08,"Ruam di cuping telinga, pergelangan tangan, atau pusar",Lokasi,Apakah ruam muncul di area kontak perhiasan/jam tangan/gesper?,0.9,Tidak,
+G09,Muncul cepat (menit - 2 jam) setelah makan makanan tertentu,Onset,Apakah gejala muncul dalam hitungan menit sampai 2 jam setelah makan makanan tertentu?,0.9,Tidak,
+G10,Muncul lambat (1 - 3 hari) setelah kontak zat/produk baru,Onset,Apakah ruam baru muncul 1 sampai 3 hari setelah menyentuh zat atau memakai produk baru?,0.85,Tidak,
+G11,"Gatal di bibir, mulut, atau tenggorokan setelah makan",Sensorik,Apakah bibir atau rongga mulut terasa gatal/kesemutan setelah makan?,0.85,Tidak,
+G12,Bengkak pada kelopak mata atau bibir (ringan-sedang),Visual,Apakah kelopak mata atau bibir tampak membengkak?,0.85,Ya,Pantau ketat; jika bengkak menjalar ke lidah/tenggorokan SEGERA ke IGD.
+G13,Ruam merah menyebar simetris setelah minum obat baru,Onset,Apakah ruam menyebar merata di badan setelah mulai minum obat baru (1-14 hari terakhir)?,0.85,Tidak,
+G14,Bersin beruntun pagi hari / hidung berair bening,Sistemik,Apakah Anda sering bersin beruntun di pagi hari atau saat terkena debu?,0.8,Tidak,
+G15,"Riwayat alergi, asma, atau eksim pada diri sendiri/keluarga",Riwayat,"Apakah Anda atau keluarga memiliki riwayat eksim, asma, atau alergi?",0.75,Tidak,
+G16,Bentol muncul saat terpapar udara/air dingin,Pemicu,Apakah bentol gatal muncul segera setelah terkena air dingin atau ruangan ber-AC dingin?,0.9,Tidak,
+G17,Ruam muncul khusus di area kulit yang terkena sinar matahari,Pemicu,Apakah ruam hanya muncul di area terbuka yang terkena sinar matahari?,0.85,Tidak,
+G18,Bercak merah melingkar dengan tepi lebih aktif & tengah tenang,Visual,Apakah ruam berbentuk cincin/melingkar dengan pinggiran lebih merah dan tengah agak tenang?,0.9,Tidak,
+G19,Gatal hebat memburuk di malam hari & ada orang serumah ikut gatal,Sensorik,Apakah gatal sangat hebat di malam hari dan anggota keluarga/serumah juga mengalami hal sama?,0.9,Tidak,
+G20,"Sisik berminyak kekuningan di kulit kepala, alis, atau cuping hidung",Visual,"Apakah muncul sisik berminyak kekuningan/ketombe di alis, sisi hidung, atau kulit kepala?",0.85,Tidak,
+G21,Plak merah tebal dengan sisik keperakan di siku/lutut,Visual,"Apakah ada bercak merah tebal bersisik putih keperakan di siku, lutut, atau punggung bawah?",0.85,Tidak,
+G22,Bercak merah bulat seperti koin di tungkai/lengan,Visual,Apakah ruam berbentuk bulat tegas seperti koin di kaki atau lengan?,0.8,Tidak,
+G23,Kemerahan menetap di pipi/hidung yang memburuk saat panas/makan pedas,Visual,Apakah wajah tengah sering memerah menetap terutama saat kepanasan atau makan pedas?,0.85,Tidak,
+G24,Komedo hitam/putih disertai bintil jerawat di wajah/punggung,Visual,Apakah terlihat komedo (blackhead/whitehead) bersama bintil jerawat?,0.85,Tidak,
+G25,Bintil kecil merah/bening saat cuaca panas dan berkeringat,Visual,Apakah bintil kecil muncul saat berkeringat deras atau cuaca panas?,0.8,Tidak,
+G26,Lenting berkelompok HANYA di satu sisi tubuh dengan nyeri panas,Visual,Apakah lenting berkelompok hanya muncul di satu sisi tubuh (kiri atau kanan saja) dan terasa nyeri panas?,0.95,Tidak,
+G27,Benjolan keras gatal kronis akibat sering digaruk,Visual,Apakah terbentuk benjolan keras yang sangat gatal di area yang sering digaruk?,0.8,Tidak,
+G28,Kulit tangan kering pecah-pecah setelah sering cuci/kena deterjen,Pemicu,Apakah kulit tangan kering/pecah setelah sering mencuci atau terkena sabun/deterjen?,0.85,Tidak,
+G29,Gejala muncul setelah memakai sarung tangan karet/lateks,Pemicu,Apakah gatal atau ruam muncul setelah memakai sarung tangan karet/lateks?,0.9,Tidak,
+G30,Biduran kambuhan lebih dari 6 minggu berturut-turut,Onset,Apakah biduran terus kambuh hampir setiap hari selama lebih dari 6 minggu?,0.85,Tidak,
+G31,"Mual, kram perut, atau diare menyertai ruam pasca makan",Sistemik,"Apakah ruam setelah makan disertai mual, sakit perut, atau diare?",0.8,Tidak,
+G32,Kulit kemerahan & breakout setelah ganti skincare baru,Pemicu,Apakah kemerahan/gatal muncul setelah mulai memakai skincare atau kosmetik baru?,0.85,Tidak,
+G33,"Ruam basah, berkerak kuning, atau bernanah",Visual,"Apakah area ruam tampak basah, berkerak kekuningan seperti madu, atau bernanah?",0.75,Tidak,
+G34,Gatal makin parah saat berkeringat,Sensorik,Apakah rasa gatal terasa jauh lebih parah ketika tubuh berkeringat?,0.7,Tidak,
+G35,"Sesak napas, napas mengi, atau rasa tercekat di tenggorokan",RedFlag,"Apakah Anda mengalami sesak napas, napas berbunyi mengi, atau tenggorokan terasa tercekat?",1.0,Ya,DARURAT ANAFILAKSIS: Segera hubungi 112/118 atau bawa ke IGD terdekat!
+G36,"Bibir, lidah, atau langit-langit mulut membengkak tebal",RedFlag,Apakah lidah atau bagian dalam mulut/tenggorokan membengkak tebal?,1.0,Ya,"DARURAT ANGIOEDEMA: Segera ke IGD, risiko sumbatan jalan napas!"
+G37,"Pusing berat mendadak, pandangan gelap, lemas, atau pingsan",RedFlag,"Apakah terasa pusing berat mendadak, berkunang-kunang, atau hampir pingsan?",1.0,Ya,DARURAT SYOK ALERGI: Baringkan dengan kaki lebih tinggi dan panggil bantuan medis darurat!
+G38,Ruam merah merata disertai demam tinggi > 38.5C,RedFlag,"Apakah ruam luas disertai demam tinggi di atas 38,5°C?",0.95,Ya,Periksa ke dokter/IGD dalam <24 jam (risiko infeksi sistemik atau reaksi obat berat).
+G39,Kulit melepuh luas seperti luka bakar & sariawan parah di bibir/mata,RedFlag,Apakah kulit melepuh luas mudah mengelupas disertai sariawan berat di bibir/mata?,1.0,Ya,DARURAT SJS/TEN: Wajib segera ke IGD rumah sakit untuk rawat inap!
+G40,Wajah memerah dan terasa panas menyengat setelah memakai parfum/essential oil,Pemicu,Apakah kulit langsung memerah/panas setelah terkena parfum atau essential oil?,0.8,Tidak,

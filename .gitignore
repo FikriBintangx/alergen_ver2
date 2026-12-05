@@ -9,3 +9,5 @@ app.log
 chroma/
 __pycache__/
 rag-backend/
+.vercel/
+.env.local

@@ -1,10 +1,13 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-/// Client untuk backend RAG (FastAPI).
-/// URL di-set saat build: --dart-define=RAG_BASE_URL=https://xxx
+import 'data_loader.dart';
+
+/// Client untuk backend RAG (FastAPI) dengan auto-fallback ke OfflineRagEngine.
+/// URL opsional di-set saat build: --dart-define=RAG_BASE_URL=https://xxx
 class RagService {
   static const String _baseUrl =
       String.fromEnvironment('RAG_BASE_URL', defaultValue: '');
@@ -13,32 +16,35 @@ class RagService {
 
   Future<RagAnswer> ask(String question, {String? context}) async {
     if (!isConfigured) {
+      return OfflineRagEngine.ask(question);
+    }
+    try {
+      final resp = await http
+          .post(Uri.parse('$_baseUrl/ask'),
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({
+                'question': question,
+                if (context != null) 'context': context,
+              }))
+          .timeout(const Duration(seconds: 10));
+      if (resp.statusCode != 200) {
+        throw Exception('RAG error ${resp.statusCode}');
+      }
+      final data = jsonDecode(utf8.decode(resp.bodyBytes));
       return RagAnswer(
-        answer:
-            'Chatbot RAG belum dikonfigurasi. Set RAG_BASE_URL saat build:\n'
-            'flutter build apk --dart-define=RAG_BASE_URL=https://your-backend',
-        sources: [],
-        offline: true,
+        answer: data['answer'] ?? '',
+        sources:
+            (data['sources'] as List? ?? []).cast<Map<String, dynamic>>(),
+        offline: false,
+        engine: 'ai',
       );
+    } on SocketException catch (e) {
+      debugPrint('RagService offline (SocketException) -> OfflineRagEngine: $e');
+      return OfflineRagEngine.ask(question);
+    } catch (e) {
+      debugPrint('RagService error -> OfflineRagEngine: $e');
+      return OfflineRagEngine.ask(question);
     }
-    final resp = await http
-        .post(Uri.parse('$_baseUrl/ask'),
-            headers: {'Content-Type': 'application/json'},
-            body: jsonEncode({
-              'question': question,
-              if (context != null) 'context': context,
-            }))
-        .timeout(const Duration(seconds: 90));
-    if (resp.statusCode != 200) {
-      throw Exception('RAG error ${resp.statusCode}: ${resp.body}');
-    }
-    final data = jsonDecode(utf8.decode(resp.bodyBytes));
-    return RagAnswer(
-      answer: data['answer'] ?? '',
-      sources:
-          (data['sources'] as List? ?? []).cast<Map<String, dynamic>>(),
-      offline: false,
-    );
   }
 }
 
@@ -46,6 +52,225 @@ class RagAnswer {
   final String answer;
   final List<Map<String, dynamic>> sources;
   final bool offline;
-  RagAnswer(
-      {required this.answer, required this.sources, this.offline = false});
+  final String engine; // 'ai' | 'dataset'
+  RagAnswer({
+    required this.answer,
+    required this.sources,
+    this.offline = false,
+    this.engine = 'dataset',
+  });
+}
+
+class _KbEntry {
+  final String section;
+  final String title;
+  final String searchTitle;
+  final String searchBody;
+  final String formatted;
+
+  const _KbEntry({
+    required this.section,
+    required this.title,
+    required this.searchTitle,
+    required this.searchBody,
+    required this.formatted,
+  });
+}
+
+/// Mesin Q&A offline berbasis knowledge base lokal (`assets/data/allergens.json`).
+class OfflineRagEngine {
+  static List<_KbEntry>? _index;
+
+  static const _stopWords = {
+    'apa', 'itu', 'yang', 'dan', 'atau', 'cara', 'untuk', 'dengan', 'bisa',
+    'saya', 'aku', 'kalau', 'jika', 'kenapa', 'mengapa', 'bagaimana', 'gimana',
+    'apakah', 'adalah', 'dari', 'pada', 'saat', 'oleh', 'agar', 'supaya',
+    'tentang', 'soal', 'tolong', 'jelaskan', 'sebutkan', 'berbahaya', 'aman',
+    'tidak', 'gak', 'nggak', 'ya', 'dong', 'nih', 'sih', 'kulit', 'alergi',
+  };
+
+  static Future<List<_KbEntry>> _ensureIndex() async {
+    if (_index != null) return _index!;
+    final data = await AllergenData.load();
+    final entries = <_KbEntry>[];
+
+    // 1. Red Flags Darurat
+    for (final rf in data.redFlags) {
+      final gejala = (rf['gejala_kritis'] ?? '').toString();
+      final tindakan = (rf['tindakan_segera'] ?? '').toString();
+      if (gejala.isEmpty) continue;
+      entries.add(_KbEntry(
+        section: 'Tanda Bahaya Darurat',
+        title: gejala,
+        searchTitle: gejala.toLowerCase(),
+        searchBody: '$gejala $tindakan darurat gawat anafilaksis igd'.toLowerCase(),
+        formatted: '⚠️ Tanda Bahaya: $gejala\nTindakan segera: $tindakan',
+      ));
+    }
+
+    // 2. Kondisi Kulit & Alergi (26 kondisi)
+    for (final c in data.skinConditions) {
+      final nama = (c['nama_id'] ?? '').toString();
+      final kat = (c['kategori'] ?? '').toString();
+      final desc = (c['deskripsi'] ?? '').toString();
+      final mit = (c['mitigasi'] ?? '').toString();
+      final doc = (c['kapan_ke_dokter'] ?? '').toString();
+      if (nama.isEmpty) continue;
+      final buf = StringBuffer('• $nama ($kat)\n$desc');
+      if (mit.isNotEmpty) buf.write('\nPenanganan awal: $mit');
+      if (doc.isNotEmpty) buf.write('\nKe dokter jika: $doc');
+      entries.add(_KbEntry(
+        section: nama,
+        title: nama,
+        searchTitle: '$nama $kat'.toLowerCase(),
+        searchBody: '$nama $kat $desc $mit $doc'.toLowerCase(),
+        formatted: buf.toString(),
+      ));
+    }
+
+    // 3. Pemicu Makanan (30 item)
+    for (final f in data.foodTriggers) {
+      final nama = (f['nama_makanan'] ?? '').toString();
+      final kel = (f['kelompok_bpom'] ?? '').toString();
+      final syn = (f['sinonim_label_ocr'] ?? '').toString();
+      final risk = (f['risiko_anafilaksis'] ?? '').toString();
+      final alt = (f['alternatif_aman'] ?? '').toString();
+      if (nama.isEmpty) continue;
+      final buf = StringBuffer('• Makanan: $nama ($kel)');
+      if (risk.isNotEmpty) buf.write('\nRisiko anafilaksis: $risk');
+      if (syn.isNotEmpty) buf.write('\nNama lain di label: $syn');
+      if (alt.isNotEmpty) buf.write('\nAlternatif aman: $alt');
+      entries.add(_KbEntry(
+        section: 'Makanan: $nama',
+        title: nama,
+        searchTitle: '$nama $kel'.toLowerCase(),
+        searchBody: '$nama $kel $syn $alt makanan bpom'.toLowerCase(),
+        formatted: buf.toString(),
+      ));
+    }
+
+    // 4. Bahan Skincare INCI (45 item)
+    for (final s in data.skincareInci) {
+      final nama = (s['nama_bahan_inci'] ?? '').toString();
+      final alias = (s['alias_label_ocr'] ?? '').toString();
+      final kat = (s['kategori_risiko'] ?? '').toString();
+      final skor = s['skor_risiko']?.toString() ?? '-';
+      final alt = (s['alternatif_aman'] ?? '').toString();
+      if (nama.isEmpty) continue;
+      final buf = StringBuffer('• Skincare INCI: $nama ($kat, risiko $skor/5)');
+      if (alias.isNotEmpty) buf.write('\nAlias di label: $alias');
+      if (alt.isNotEmpty) buf.write('\nAlternatif aman: $alt');
+      entries.add(_KbEntry(
+        section: 'Skincare: $nama',
+        title: nama,
+        searchTitle: '$nama $alias'.toLowerCase(),
+        searchBody: '$nama $alias $kat $alt skincare kosmetik inci'.toLowerCase(),
+        formatted: buf.toString(),
+      ));
+    }
+
+    // 5. 14 Alergen Wajib BPOM
+    for (final b in data.bpom14Allergens) {
+      final label = (b['label'] ?? '').toString();
+      final syns = ((b['synonyms'] as List?) ?? []).join(', ');
+      if (label.isEmpty) continue;
+      entries.add(_KbEntry(
+        section: 'BPOM: $label',
+        title: label,
+        searchTitle: label.toLowerCase(),
+        searchBody: '$label $syns bpom alergen wajib makanan'.toLowerCase(),
+        formatted: '• Alergen Wajib BPOM: $label\nKata kunci di label: $syns',
+      ));
+    }
+
+    // 6. Kategori Alergi Umum
+    for (final t in data.allergenTypes) {
+      final name = (t['name'] ?? '').toString();
+      final desc = (t['description'] ?? '').toString();
+      final tips = ((t['tips'] as List?) ?? []).join('; ');
+      if (name.isEmpty) continue;
+      final buf = StringBuffer('• $name\n$desc');
+      if (tips.isNotEmpty) buf.write('\nTips: $tips');
+      entries.add(_KbEntry(
+        section: name,
+        title: name,
+        searchTitle: name.toLowerCase(),
+        searchBody: '$name $desc $tips'.toLowerCase(),
+        formatted: buf.toString(),
+      ));
+    }
+
+    _index = entries;
+    return entries;
+  }
+
+  static Future<RagAnswer> ask(String question) async {
+    final index = await _ensureIndex();
+    final qLower = question.toLowerCase().trim();
+    final allTokens = RegExp(r'[a-z0-9]{3,}')
+        .allMatches(qLower)
+        .map((m) => m.group(0)!)
+        .toList();
+    final filtered =
+        allTokens.where((w) => !_stopWords.contains(w)).toSet().toList();
+    final tokens = filtered.isNotEmpty ? filtered : allTokens.toSet().toList();
+
+    if (tokens.isEmpty) {
+      return _fallbackHelp();
+    }
+
+    final scored = <({int score, _KbEntry entry})>[];
+    for (final e in index) {
+      var score = 0;
+      if (qLower.length >= 4 && e.searchTitle.contains(qLower)) {
+        score += 12;
+      }
+      for (final tok in tokens) {
+        if (e.searchTitle.contains(tok)) {
+          score += 5;
+        } else if (e.searchBody.contains(tok)) {
+          score += 2;
+        }
+      }
+      if (score > 0) {
+        scored.add((score: score, entry: e));
+      }
+    }
+
+    if (scored.isEmpty) {
+      return _fallbackHelp();
+    }
+
+    scored.sort((a, b) => b.score.compareTo(a.score));
+    final top = scored.take(3).toList();
+    final body = top.map((e) => e.entry.formatted).join('\n\n');
+    final sources = top
+        .map((e) => <String, dynamic>{
+              'type': 'Dataset',
+              'section': e.entry.section,
+            })
+        .toList();
+
+    return RagAnswer(
+      answer: body,
+      sources: sources,
+      offline: true,
+    );
+  }
+
+  static RagAnswer _fallbackHelp() {
+    return RagAnswer(
+      answer:
+          'Mode Offline aktif 🐱 Aku belum menemukan kecocokan persis di knowledge base lokal. '
+          'Coba tanyakan topik spesifik seperti:\n'
+          '• Kondisi kulit: biduran, eksim/atopik, dermatitis kontak, biang keringat, rosacea, psoriasis\n'
+          '• Bahan skincare: fragrance, paraben, SLS, alkohol, retinol, essential oil\n'
+          '• Makanan BPOM: susu, kacang, gluten, seafood, telur, kedelai\n'
+          '• Tanda bahaya: sesak napas, anafilaksis, bengkak wajah',
+      sources: const [
+        {'type': 'Dataset', 'section': 'Panduan Topik'},
+      ],
+      offline: true,
+    );
+  }
 }

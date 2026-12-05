@@ -10,10 +10,12 @@ class CatMascot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: size,
-      height: size,
-      child: CustomPaint(painter: _CatPainter(withMagnifier: withMagnifier)),
+    return RepaintBoundary(
+      child: SizedBox(
+        width: size,
+        height: size,
+        child: CustomPaint(painter: _CatPainter(withMagnifier: withMagnifier)),
+      ),
     );
   }
 }

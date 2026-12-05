@@ -1,7 +1,8 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter/services.dart' show HapticFeedback, rootBundle;
 import 'package:printing/printing.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
@@ -14,58 +15,184 @@ class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
 
   @override
-  State<HistoryScreen> createState() => _HistoryScreenState();
+  State<HistoryScreen> createState() => HistoryScreenState();
 }
 
-class _HistoryScreenState extends State<HistoryScreen>
+class _ParsedResult {
+  final Map<String, dynamic> raw;
+  final Map<String, dynamic> full;
+  final List<Map<String, dynamic>> results;
+  final int topProb;
+  final DateTime? date;
+  const _ParsedResult({
+    required this.raw,
+    required this.full,
+    required this.results,
+    required this.topProb,
+    required this.date,
+  });
+}
+
+class _ParsedScan {
+  final Map<String, dynamic> raw;
+  final List<String> allergens;
+  final DateTime? date;
+  const _ParsedScan({
+    required this.raw,
+    required this.allergens,
+    required this.date,
+  });
+}
+
+class HistoryScreenState extends State<HistoryScreen>
     with SingleTickerProviderStateMixin {
+  static Uint8List? _cachedLogoBytes;
   late final TabController _tab =
       TabController(length: 2, vsync: this);
-  List<Map<String, dynamic>> _results = [];
-  List<Map<String, dynamic>> _scans = [];
+  List<_ParsedResult> _results = [];
+  List<_ParsedScan> _scans = [];
   bool _loading = true;
+  bool _exportingPdf = false;
 
   @override
   void initState() {
     super.initState();
-    _refresh();
+    refresh();
   }
 
-  Future<void> _refresh() async {
-    setState(() => _loading = true);
+  @override
+  void dispose() {
+    _tab.dispose();
+    super.dispose();
+  }
+
+  Future<void> refresh() async {
+    if (mounted) setState(() => _loading = true);
     final r = await LocalDb.listResults();
     final s = await LocalDb.listScans();
+    final parsedResults = r.map((row) {
+      Map<String, dynamic> full = {};
+      try {
+        full = jsonDecode(row['full_json'] as String) as Map<String, dynamic>;
+      } catch (_) {}
+      final list = (full['results'] as List? ?? [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+      return _ParsedResult(
+        raw: row,
+        full: full,
+        results: list,
+        topProb: row['top_prob'] as int? ?? 0,
+        date: DateTime.tryParse(row['created_at'] as String? ?? ''),
+      );
+    }).toList();
+
+    final parsedScans = s.map((row) {
+      List<String> allergens = [];
+      try {
+        allergens = (jsonDecode(row['detected_allergens'] as String) as List)
+            .cast<String>();
+      } catch (_) {}
+      return _ParsedScan(
+        raw: row,
+        allergens: allergens,
+        date: DateTime.tryParse(row['created_at'] as String? ?? ''),
+      );
+    }).toList();
+
+    if (!mounted) return;
     setState(() {
-      _results = r;
-      _scans = s;
+      _results = parsedResults;
+      _scans = parsedScans;
       _loading = false;
     });
   }
 
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Riwayat'),
-        bottom: TabBar(
-          controller: _tab,
-          indicatorColor: AppTheme.accent,
-          tabs: const [
-            Tab(text: 'Hasil Identifikasi'),
-            Tab(text: 'Scan Label'),
-          ],
+        title: const AnimatedItalicHeader(
+          title: 'Riwayat',
+          accentText: 'Skrining',
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(56),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+            child: Container(
+              height: 42,
+              padding: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: AppTheme.surface2,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: AppTheme.borderSubtle,
+                  width: 1,
+                ),
+              ),
+              child: TabBar(
+                controller: _tab,
+                dividerColor: Colors.transparent,
+                indicatorSize: TabBarIndicatorSize.tab,
+                splashBorderRadius: BorderRadius.circular(10),
+                indicator: BoxDecoration(
+                  color: AppTheme.isDark
+                      ? AppTheme.accent.withOpacity(0.24)
+                      : AppTheme.surface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: AppTheme.isDark
+                        ? AppTheme.accent.withOpacity(0.45)
+                        : AppTheme.borderSubtle,
+                    width: 0.8,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppTheme.floatingShadow,
+                      blurRadius: 8,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                labelColor: AppTheme.isDark ? Colors.white : AppTheme.accent,
+                unselectedLabelColor: AppTheme.muted,
+                labelStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+                unselectedLabelStyle: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                ),
+                tabs: const [
+                  Tab(text: 'Hasil Identifikasi'),
+                  Tab(text: 'Scan Label'),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? ListView.separated(
+              padding: const EdgeInsets.fromLTRB(
+                  16, 16, 16, AppTheme.navBarClearance),
+              itemCount: 3,
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemBuilder: (_, __) => const SkeletonCard(height: 86),
+            )
           : TabBarView(controller: _tab, children: [
               _results.isEmpty
                   ? const _Empty('Belum ada hasil tersimpan.\n'
                       'Identifikasi alergi dulu, lalu tekan Simpan Hasil.')
                   : RefreshIndicator(
-                      onRefresh: _refresh,
+                      onRefresh: refresh,
                       child: ListView.builder(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.fromLTRB(
+                            16, 16, 16, AppTheme.navBarClearance),
                         itemCount: _results.length,
                         itemBuilder: (context, i) =>
                             _resultCard(_results[i]),
@@ -75,9 +202,10 @@ class _HistoryScreenState extends State<HistoryScreen>
                   ? const _Empty('Belum ada scan label.\n'
                       'Coba fitur Scan Label di menu utama.')
                   : RefreshIndicator(
-                      onRefresh: _refresh,
+                      onRefresh: refresh,
                       child: ListView.builder(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.fromLTRB(
+                            16, 16, 16, AppTheme.navBarClearance),
                         itemCount: _scans.length,
                         itemBuilder: (context, i) => _scanCard(_scans[i]),
                       ),
@@ -86,65 +214,235 @@ class _HistoryScreenState extends State<HistoryScreen>
     );
   }
 
-  Widget _resultCard(Map<String, dynamic> r) {
-    final full =
-        jsonDecode(r['full_json'] as String) as Map<String, dynamic>;
-    final results =
-        (full['results'] as List? ?? []).cast<Map<String, dynamic>>();
-    final topProb = r['top_prob'] as int? ?? 0;
-    final date = DateTime.tryParse(r['created_at'] as String? ?? '');
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: ListTile(
-        title: Text(r['top_type'] as String? ?? '-',
-            style: const TextStyle(
-                color: AppTheme.text, fontWeight: FontWeight.w600)),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 6),
+  Future<bool> _confirmDeleteSheet() async {
+    HapticFeedback.heavyImpact();
+    final ok = await showModalBottomSheet<bool>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: AppTheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(4),
-                child: LinearProgressIndicator(
-                  value: topProb / 100,
-                  minHeight: 5,
-                  backgroundColor: AppTheme.bg,
-                  valueColor:
-                      const AlwaysStoppedAnimation(AppTheme.accent),
-                ),
-              ),
+              Text('Hapus riwayat?',
+                  style: TextStyle(
+                      color: AppTheme.text,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               Text(
-                date != null
-                    ? '${date.day}/${date.month}/${date.year} · ${results.length} kemungkinan'
-                    : '',
-                style: const TextStyle(
-                    color: AppTheme.muted, fontSize: 12),
+                'Hasil identifikasi ini akan dihapus permanen dari perangkat.',
+                style: TextStyle(color: AppTheme.muted, fontSize: 13.5),
+              ),
+              const SizedBox(height: 18),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: AppTheme.danger,
+                    foregroundColor: Colors.white),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('Hapus Sekarang'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Batal'),
               ),
             ],
           ),
         ),
-        trailing: Wrap(spacing: 4, children: [
-          IconButton(
-            icon: const Icon(Icons.picture_as_pdf_outlined,
-                color: AppTheme.accent),
-            onPressed: () => _exportPdf(r),
-            tooltip: 'Export PDF',
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete_outline, color: AppTheme.muted),
-            onPressed: () async {
-              await LocalDb.deleteResult(r['id'] as int);
-              _refresh();
-            },
-          ),
-        ]),
+      ),
+    );
+    return ok == true;
+  }
+
+  Widget _resultCard(_ParsedResult item) {
+    final r = item.raw;
+    final full = item.full;
+    final results = item.results;
+    final topProb = item.topProb;
+    final date = item.date;
+    return Dismissible(
+      key: ValueKey('res_${r['id']}'),
+      direction: DismissDirection.endToStart,
+      confirmDismiss: (_) => _confirmDeleteSheet(),
+      onDismissed: (_) async {
+        await LocalDb.deleteResult(r['id'] as int);
+        refresh();
+      },
+      background: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        alignment: Alignment.centerRight,
+        decoration: BoxDecoration(
+          color: AppTheme.danger.withOpacity(0.14),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppTheme.danger.withOpacity(0.35)),
+        ),
+        child: Icon(Icons.delete_outline, color: AppTheme.danger),
+      ),
+      child: TapScale(
         onTap: () {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => SavedResultScreen(full: full),
+              builder: (_) => SavedResultScreen(
+                full: full,
+                onExportPdf: () => _exportPdf(item),
+              ),
+            ),
+          );
+        },
+        child: Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          child: ListTile(
+            title: Text(r['top_type'] as String? ?? '-',
+                style: TextStyle(
+                    color: AppTheme.text, fontWeight: FontWeight.w600)),
+            subtitle: Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(4),
+                    child: LinearProgressIndicator(
+                      value: topProb / 100,
+                      minHeight: 5,
+                      backgroundColor: AppTheme.bg,
+                      valueColor: AlwaysStoppedAnimation(AppTheme.accent),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    date != null
+                        ? '${date.day}/${date.month}/${date.year} · ${results.length} kemungkinan'
+                        : '',
+                    style: TextStyle(color: AppTheme.muted, fontSize: 12),
+                  ),
+                ],
+              ),
+            ),
+            trailing: Wrap(spacing: 4, children: [
+              IconButton(
+                icon: _exportingPdf
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(Icons.picture_as_pdf_outlined,
+                        color: AppTheme.accent),
+                onPressed: _exportingPdf ? null : () => _exportPdf(item),
+                tooltip: 'Export PDF',
+              ),
+              IconButton(
+                icon: Icon(Icons.delete_outline, color: AppTheme.muted),
+                tooltip: 'Hapus',
+                onPressed: () async {
+                  if (await _confirmDeleteSheet()) {
+                    await LocalDb.deleteResult(r['id'] as int);
+                    refresh();
+                  }
+                },
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _scanCard(_ParsedScan item) {
+    final s = item.raw;
+    final allergens = item.allergens;
+    final date = item.date;
+    final rawText = (s['raw_text'] as String?) ?? '';
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: ListTile(
+        title: Text(s['product_guess'] as String? ?? 'Hasil scan label',
+            style: TextStyle(
+                color: AppTheme.text, fontWeight: FontWeight.w600)),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            '${allergens.isEmpty ? "Tidak ada alergen BPOM terdeteksi" : allergens.join(", ")}\n'
+            '${date != null ? "${date.day}/${date.month}/${date.year}" : ""}',
+            style: TextStyle(color: AppTheme.muted, fontSize: 12),
+          ),
+        ),
+        trailing: Icon(Icons.chevron_right, color: AppTheme.muted),
+        isThreeLine: true,
+        onTap: () {
+          showModalBottomSheet(
+            context: context,
+            backgroundColor: AppTheme.surface,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+            ),
+            builder: (ctx) => SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      s['product_guess'] as String? ?? 'Hasil scan label',
+                      style: TextStyle(
+                        color: AppTheme.text,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      allergens.isEmpty
+                          ? 'Tidak ada alergen terdeteksi.'
+                          : 'Terdeteksi: ${allergens.join(", ")}',
+                      style: TextStyle(
+                        color: allergens.isEmpty
+                            ? AppTheme.success
+                            : AppTheme.danger,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Teks OCR Tersimpan',
+                      style: TextStyle(
+                          color: AppTheme.muted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600),
+                    ),
+                    const SizedBox(height: 6),
+                    Flexible(
+                      child: SingleChildScrollView(
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: AppTheme.bg,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: SelectableText(
+                            rawText.isEmpty ? '(Kosong)' : rawText,
+                            style: TextStyle(
+                                color: AppTheme.muted, fontSize: 12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           );
         },
@@ -152,105 +450,391 @@ class _HistoryScreenState extends State<HistoryScreen>
     );
   }
 
-  Widget _scanCard(Map<String, dynamic> s) {
-    final allergens =
-        (jsonDecode(s['detected_allergens'] as String) as List)
-            .cast<String>();
-    final date = DateTime.tryParse(s['created_at'] as String? ?? '');
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      child: ListTile(
-        title: Text(s['product_guess'] as String? ?? 'Hasil scan label',
-            style: const TextStyle(
-                color: AppTheme.text, fontWeight: FontWeight.w600)),
-        subtitle: Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: Text(
-            '${allergens.isEmpty ? "Tidak ada alergen BPOM terdeteksi" : allergens.join(", ")}\n'
-            '${date != null ? "${date.day}/${date.month}/${date.year}" : ""}',
-            style: const TextStyle(color: AppTheme.muted, fontSize: 12),
-          ),
-        ),
-        isThreeLine: true,
-      ),
-    );
+  String _cleanPdfText(String input) {
+    return input
+        .replaceAll('—', '-')
+        .replaceAll('–', '-')
+        .replaceAll('•', '-')
+        .replaceAll('⚠️', '[PERINGATAN]')
+        .replaceAll('⚠', '[PERINGATAN]')
+        .replaceAll(RegExp(r'[^\x0A\x0D\x20-\x7E\xA0-\xFF]'), '')
+        .replaceAll(RegExp(r' {2,}'), ' ')
+        .trim();
   }
 
-  Future<void> _exportPdf(Map<String, dynamic> r) async {
-    final full =
-        jsonDecode(r['full_json'] as String) as Map<String, dynamic>;
-    final pdf = pw.Document();
-    final results =
-        (full['results'] as List? ?? []).cast<Map<String, dynamic>>();
-    pdf.addPage(pw.Page(
-      pageFormat: PdfPageFormat.a4,
-      build: (ctx) => pw.Padding(
-        padding: const pw.EdgeInsets.all(32),
-        child: pw.Column(
+  Future<void> _exportPdf(_ParsedResult item) async {
+    if (_exportingPdf) return;
+    setState(() => _exportingPdf = true);
+    try {
+      final r = item.raw;
+      final full = item.full;
+      final pdf = pw.Document();
+      final results = item.results;
+      final dateStr = r['created_at'].toString().split('T').first;
+      final advice = _cleanPdfText((full['advice'] ?? '-').toString());
+
+      pw.MemoryImage? logoImg;
+      try {
+        _cachedLogoBytes ??=
+            (await rootBundle.load('assets/data/app_icon.png'))
+                .buffer
+                .asUint8List();
+        logoImg = pw.MemoryImage(_cachedLogoBytes!);
+      } catch (_) {}
+
+      const accentHex = PdfColor.fromInt(0xFF7C3AED);
+      const accentBg = PdfColor.fromInt(0xFFF5F3FF);
+      const accentBorder = PdfColor.fromInt(0xFFC4B5FD);
+      const cardBorder = PdfColor.fromInt(0xFFE5E7EB);
+      const warnBg = PdfColor.fromInt(0xFFFFFBEB);
+      const warnBorder = PdfColor.fromInt(0xFFF59E0B);
+
+      pdf.addPage(pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(32),
+        footer: (ctx) => pw.Column(
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
-            pw.Text('AlergiQ — Hasil Identifikasi',
-                style: pw.TextStyle(
-                    fontSize: 22, fontWeight: pw.FontWeight.bold)),
-            pw.SizedBox(height: 4),
+            pw.Divider(color: cardBorder, thickness: 0.8),
+            pw.SizedBox(height: 6),
             pw.Text(
-                'Tanggal: ${r['created_at'].toString().split('T').first}',
-                style:
-                    const pw.TextStyle(fontSize: 11, color: PdfColors.grey600)),
-            pw.SizedBox(height: 16),
-            ...results.map((res) => pw.Container(
-                  margin: const pw.EdgeInsets.only(bottom: 8),
-                  child: pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    children: [
-                      pw.Text(
-                          '${res['type'] ?? ''} — ${res['probability'] ?? 0}%',
-                          style: pw.TextStyle(
-                              fontSize: 14,
-                              fontWeight: pw.FontWeight.bold)),
-                      if (res['reason'] != null)
-                        pw.Text(res['reason'].toString(),
-                            style: const pw.TextStyle(
-                                fontSize: 10, color: PdfColors.grey700)),
-                    ],
-                  ),
-                )),
-            pw.SizedBox(height: 8),
-            pw.Container(
-              padding: const pw.EdgeInsets.all(10),
-              decoration: pw.BoxDecoration(
-                  border: pw.Border.all(color: PdfColors.orange300)),
-              child: pw.Text(
-                'Saran: ${full['advice'] ?? '-'}\n\n'
-                'DISCLAIMER: Hasil ini BUKAN diagnosis medis. '
-                'Konsultasikan dengan dokter.',
-                style: const pw.TextStyle(fontSize: 10),
+              'DISCLAIMER: Hasil ini merupakan skrining awal berbasis sistem pakar dan BUKAN diagnosis medis. '
+              'Segera konsultasikan dengan dokter atau tenaga medis profesional.',
+              style: const pw.TextStyle(
+                fontSize: 8.5,
+                color: PdfColors.grey600,
               ),
             ),
           ],
         ),
-      ),
-    ));
-    await Printing.sharePdf(
-        bytes: await pdf.save(), filename: 'alergiq-hasil.pdf');
+        build: (ctx) => [
+          // Header with App Icon
+          pw.Row(
+            crossAxisAlignment: pw.CrossAxisAlignment.center,
+            children: [
+              if (logoImg != null) ...[
+                pw.ClipRRect(
+                  horizontalRadius: 10,
+                  verticalRadius: 10,
+                  child: pw.Image(logoImg, width: 44, height: 44),
+                ),
+                pw.SizedBox(width: 12),
+              ],
+              pw.Expanded(
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text(
+                      'AlergiQ - Hasil Identifikasi',
+                      style: pw.TextStyle(
+                        fontSize: 18,
+                        fontWeight: pw.FontWeight.bold,
+                        color: PdfColors.grey900,
+                      ),
+                    ),
+                    pw.SizedBox(height: 2),
+                    pw.Text(
+                      'Laporan Skrining Sistem Pakar Alergi',
+                      style: const pw.TextStyle(
+                        fontSize: 10,
+                        color: PdfColors.grey600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              pw.Container(
+                padding:
+                    const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: pw.BoxDecoration(
+                  color: accentBg,
+                  borderRadius: pw.BorderRadius.circular(6),
+                  border: pw.Border.all(color: accentBorder, width: 0.8),
+                ),
+                child: pw.Text(
+                  'Tanggal: $dateStr',
+                  style: pw.TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: pw.FontWeight.bold,
+                    color: accentHex,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          pw.SizedBox(height: 14),
+          pw.Divider(color: cardBorder, thickness: 1),
+          pw.SizedBox(height: 14),
+
+          pw.Text(
+            'RINGKASAN KEMUNGKINAN',
+            style: pw.TextStyle(
+              fontSize: 9.5,
+              fontWeight: pw.FontWeight.bold,
+              color: PdfColors.grey600,
+              letterSpacing: 1.0,
+            ),
+          ),
+          pw.SizedBox(height: 10),
+
+          // Diagnosis Cards
+          ...List.generate(results.length, (i) {
+            final res = results[i];
+            final isTop = i == 0;
+            final prob = (res['probability'] as num? ?? 0).toInt().clamp(0, 100);
+            final title = _cleanPdfText((res['type'] ?? '').toString());
+            final reason = res['reason'] != null
+                ? _cleanPdfText(res['reason'].toString())
+                : '';
+
+            return pw.Container(
+              margin: const pw.EdgeInsets.only(bottom: 10),
+              padding: const pw.EdgeInsets.all(12),
+              decoration: pw.BoxDecoration(
+                color: isTop ? accentBg : PdfColors.white,
+                borderRadius: pw.BorderRadius.circular(8),
+                border: pw.Border.all(
+                  color: isTop ? accentBorder : cardBorder,
+                  width: isTop ? 1.2 : 0.8,
+                ),
+              ),
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.start,
+                children: [
+                  pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    crossAxisAlignment: pw.CrossAxisAlignment.center,
+                    children: [
+                      pw.Expanded(
+                        child: pw.Text(
+                          '#${i + 1}  $title',
+                          style: pw.TextStyle(
+                            fontSize: isTop ? 13 : 11.5,
+                            fontWeight: pw.FontWeight.bold,
+                            color: PdfColors.grey900,
+                          ),
+                        ),
+                      ),
+                      pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: pw.BoxDecoration(
+                          color: isTop ? accentHex : PdfColors.grey200,
+                          borderRadius: pw.BorderRadius.circular(4),
+                        ),
+                        child: pw.Text(
+                          '$prob%',
+                          style: pw.TextStyle(
+                            fontSize: 10,
+                            fontWeight: pw.FontWeight.bold,
+                            color: isTop ? PdfColors.white : PdfColors.grey800,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  pw.SizedBox(height: 6),
+                  pw.Container(
+                    height: 5,
+                    decoration: pw.BoxDecoration(
+                      color: PdfColors.grey200,
+                      borderRadius: pw.BorderRadius.circular(2),
+                    ),
+                    child: pw.Row(
+                      children: [
+                        if (prob > 0)
+                          pw.Expanded(
+                            flex: prob,
+                            child: pw.Container(
+                              decoration: pw.BoxDecoration(
+                                color: isTop ? accentHex : PdfColors.grey500,
+                                borderRadius: pw.BorderRadius.circular(2),
+                              ),
+                            ),
+                          ),
+                        if (prob < 100)
+                          pw.Expanded(
+                            flex: 100 - prob,
+                            child: pw.SizedBox(),
+                          ),
+                      ],
+                    ),
+                  ),
+                  if (reason.isNotEmpty) ...[
+                    pw.SizedBox(height: 6),
+                    pw.Text(
+                      reason,
+                      style: const pw.TextStyle(
+                        fontSize: 9.5,
+                        color: PdfColors.grey700,
+                        lineSpacing: 2,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          }),
+
+          pw.SizedBox(height: 6),
+
+          // Advice Box
+          pw.Container(
+            width: double.infinity,
+            padding: const pw.EdgeInsets.all(12),
+            decoration: pw.BoxDecoration(
+              color: warnBg,
+              borderRadius: pw.BorderRadius.circular(8),
+              border: pw.Border.all(color: warnBorder, width: 0.9),
+            ),
+            child: pw.Column(
+              crossAxisAlignment: pw.CrossAxisAlignment.start,
+              children: [
+                pw.Text(
+                  'Saran & Tindak Lanjut',
+                  style: pw.TextStyle(
+                    fontSize: 11,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.orange900,
+                  ),
+                ),
+                pw.SizedBox(height: 6),
+                pw.Text(
+                  advice,
+                  style: const pw.TextStyle(
+                    fontSize: 9.5,
+                    color: PdfColors.grey800,
+                    lineSpacing: 2.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ));
+      await Printing.sharePdf(
+          bytes: await pdf.save(), filename: 'alergiq-hasil.pdf');
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal export PDF: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _exportingPdf = false);
+    }
   }
 }
 
 /// Render ulang hasil tersimpan (bacaan-only).
 class SavedResultScreen extends StatelessWidget {
   final Map<String, dynamic> full;
-  const SavedResultScreen({super.key, required this.full});
+  final VoidCallback? onExportPdf;
+  const SavedResultScreen({super.key, required this.full, this.onExportPdf});
 
   @override
   Widget build(BuildContext context) {
-    final results =
-        (full['results'] as List? ?? []).cast<Map<String, dynamic>>();
+    Theme.of(context);
+    final results = (full['results'] as List? ?? [])
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final top = results.isNotEmpty ? results.first : null;
+    final others = results.length > 1 ? results.sublist(1) : <Map<String, dynamic>>[];
+
     return Scaffold(
-      appBar: AppBar(title: const Text('Detail Hasil')),
+      appBar: AppBar(
+        title: const AnimatedItalicHeader(title: 'Detail Hasil'),
+        actions: [
+          if (onExportPdf != null)
+            IconButton(
+              icon: Icon(Icons.picture_as_pdf_outlined,
+                  color: AppTheme.accent),
+              tooltip: 'Export PDF',
+              onPressed: onExportPdf,
+            ),
+        ],
+      ),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
-          ...results.map((r) => Card(
+          if (top != null) ...[
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: AppTheme.surface,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: AppTheme.accent.withOpacity(.45)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: AppTheme.accent.withOpacity(.16),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      'Kemungkinan Tertinggi',
+                      style: TextStyle(
+                        color: AppTheme.accent,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          top['type']?.toString() ?? '-',
+                          style: TextStyle(
+                            color: AppTheme.text,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        '${top['probability'] ?? 0}%',
+                        style: TextStyle(
+                          color: AppTheme.accent,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      value: ((top['probability'] as num?) ?? 0).clamp(0, 100) /
+                          100,
+                      minHeight: 6,
+                      backgroundColor: AppTheme.surface2,
+                      color: AppTheme.accent,
+                    ),
+                  ),
+                  if (top['reason'] != null &&
+                      top['reason'].toString().isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      top['reason'].toString(),
+                      style: TextStyle(
+                          color: AppTheme.muted, fontSize: 12.5, height: 1.45),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
+          ...others.map((r) => Card(
                 margin: const EdgeInsets.only(bottom: 10),
                 child: Padding(
                   padding: const EdgeInsets.all(14),
@@ -260,12 +844,14 @@ class SavedResultScreen extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(r['type'] ?? '-',
-                              style: const TextStyle(
-                                  color: AppTheme.text,
-                                  fontWeight: FontWeight.w600)),
+                          Expanded(
+                            child: Text(r['type']?.toString() ?? '-',
+                                style: TextStyle(
+                                    color: AppTheme.text,
+                                    fontWeight: FontWeight.w600)),
+                          ),
                           Text('${r['probability'] ?? 0}%',
-                              style: const TextStyle(
+                              style: TextStyle(
                                   color: AppTheme.accent,
                                   fontWeight: FontWeight.bold)),
                         ],
@@ -274,8 +860,8 @@ class SavedResultScreen extends StatelessWidget {
                           r['reason'].toString().isNotEmpty)
                         Padding(
                           padding: const EdgeInsets.only(top: 6),
-                          child: Text(r['reason'],
-                              style: const TextStyle(
+                          child: Text(r['reason'].toString(),
+                              style: TextStyle(
                                   color: AppTheme.muted, fontSize: 12)),
                         ),
                     ],
@@ -284,16 +870,24 @@ class SavedResultScreen extends StatelessWidget {
               )),
           const SizedBox(height: 8),
           Container(
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              border:
-                  Border.all(color: AppTheme.accent.withOpacity(.4)),
-              borderRadius: BorderRadius.circular(12),
+              color: AppTheme.surface,
+              border: Border.all(color: AppTheme.accent.withOpacity(.35)),
+              borderRadius: BorderRadius.circular(14),
             ),
             child: Text('Saran: ${full['advice'] ?? '-'}',
-                style:
-                    const TextStyle(color: AppTheme.muted, fontSize: 12)),
+                style: TextStyle(
+                    color: AppTheme.muted, fontSize: 12.5, height: 1.5)),
           ),
+          if (onExportPdf != null) ...[
+            const SizedBox(height: 16),
+            ElevatedButton.icon(
+              onPressed: onExportPdf,
+              icon: const Icon(Icons.picture_as_pdf_outlined, size: 18),
+              label: const Text('Export PDF'),
+            ),
+          ],
         ],
       ),
     );
@@ -309,7 +903,7 @@ class _Empty extends StatelessWidget {
     return Center(
       child: Text(text,
           textAlign: TextAlign.center,
-          style: const TextStyle(color: AppTheme.muted)),
+          style: TextStyle(color: AppTheme.muted)),
     );
   }
 }

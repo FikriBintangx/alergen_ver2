@@ -1,18 +1,20 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
-import 'package:image_picker/image_picker.dart';
-
 import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 
 import 'allergen_matcher.dart';
 import 'dahl_service.dart';
 import 'local_db.dart';
 import 'theme.dart';
 
-/// Scan label produk: OCR on-device (ML Kit) → match 14 alergen BPOM
-/// → (opsional) rangkuman LLM via Dahl.
+/// Dual-Mode Scan Label Produk: OCR on-device (ML Kit)
+/// Mode 1: Makanan (14 Alergen Wajib BPOM + Pemicu Histamin)
+/// Mode 2: Skincare (45 Bahan INCI Alergen/Iritan/Komedogenik)
 class ScanLabelScreen extends StatefulWidget {
   const ScanLabelScreen({super.key});
 
@@ -23,71 +25,128 @@ class ScanLabelScreen extends StatefulWidget {
 class _ScanLabelScreenState extends State<ScanLabelScreen> {
   final _matcher = AllergenMatcher();
   final _picker = ImagePicker();
-  final _textRecognizer = TextRecognizer(
-      script: TextRecognitionScript.latin);
+  TextRecognizer? _textRecognizer;
 
+  ScanMode _mode = ScanMode.food;
   List<AllergenHit> _hits = [];
   String _rawText = '';
   String? _llmSummary;
+  File? _lastImage;
   bool _busy = false;
   bool _kbReady = false;
+  bool _aiSummaryFailed = false;
+  int _scanToken = 0;
+
+  TextRecognizer _getRecognizer() =>
+      _textRecognizer ??= TextRecognizer(script: TextRecognitionScript.latin);
 
   @override
   void initState() {
     super.initState();
-    _matcher.load().then((_) => setState(() => _kbReady = true));
+    _matcher.load().then((_) {
+      if (mounted) setState(() => _kbReady = true);
+    });
   }
 
   @override
   void dispose() {
-    _textRecognizer.close();
+    _textRecognizer?.close();
     super.dispose();
   }
 
+  void _switchMode(ScanMode mode) {
+    if (_mode == mode) return;
+    HapticFeedback.selectionClick();
+    setState(() {
+      _mode = mode;
+      if (_rawText.isNotEmpty) {
+        _hits = _matcher.match(_rawText, mode: _mode);
+        _llmSummary =
+            _hits.isNotEmpty ? _buildOfflineSummary(_hits, _mode) : null;
+      } else {
+        _llmSummary = null;
+      }
+    });
+  }
+
+  String _buildOfflineSummary(List<AllergenHit> hits, ScanMode mode) {
+    final sorted = [...hits]..sort((a, b) => b.riskScore.compareTo(a.riskScore));
+    final topNames = sorted.take(3).map((h) => h.label).join(', ');
+    final highRisk = sorted.where((h) => h.riskScore >= 4).length;
+    if (mode == ScanMode.food) {
+      return 'Terdeteksi ${hits.length} bahan pemicu makanan ($topNames)'
+          '${highRisk > 0 ? ', termasuk $highRisk berisiko tinggi' : ''}. '
+          'Waspadai bila kamu punya riwayat alergi makanan terkait.';
+    }
+    return 'Terdeteksi ${hits.length} bahan INCI berisiko ($topNames)'
+        '${highRisk > 0 ? ', termasuk $highRisk berisiko tinggi' : ''}. '
+        'Lakukan patch test terlebih dahulu terutama untuk kulit sensitif atau eksim.';
+  }
+
   Future<void> _scan(ImageSource src) async {
-    final picked = await _picker.pickImage(
-        source: src, imageQuality: 85, maxWidth: 1600);
+    HapticFeedback.lightImpact();
+    final picked =
+        await _picker.pickImage(source: src, imageQuality: 85, maxWidth: 1600);
     if (picked == null) return;
+    final token = ++_scanToken;
     setState(() {
       _busy = true;
       _hits = [];
       _rawText = '';
       _llmSummary = null;
+      _aiSummaryFailed = false;
+      _lastImage = File(picked.path);
     });
     try {
       final input = InputImage.fromFilePath(picked.path);
-      final result = await _textRecognizer.processImage(input);
+      final result = await _getRecognizer().processImage(input);
       final text = result.text;
-      final hits = _matcher.match(text);
-      String? summary;
-      // rangkuman LLM hanya kalau ada alergen terdeteksi
-      if (hits.isNotEmpty) {
-        try {
-          final dahl = DahlService();
-          final resp = await _askSummary(hits, text);
-          summary = resp;
-        } catch (_) {
-          summary = null; // LLM gagal → tetap tampil hasil matcher
-        }
-      }
+      final hits = _matcher.match(text, mode: _mode);
+      final offlineSummary =
+          hits.isNotEmpty ? _buildOfflineSummary(hits, _mode) : null;
       await LocalDb.saveScan(
-        productGuess: _guessProductName(text),
+        productGuess:
+            '[${_mode == ScanMode.food ? "Makanan" : "Skincare"}] ${_guessProductName(text)}',
         detectedAllergens: hits.map((h) => h.label).toList(),
         rawText: text,
       );
-      setState(() {
-        _rawText = text;
-        _hits = hits;
-        _llmSummary = summary;
-      });
+      if (mounted && token == _scanToken) {
+        setState(() {
+          _rawText = text;
+          _hits = hits;
+          _llmSummary = offlineSummary;
+          _busy = false;
+        });
+      }
+      if (hits.isNotEmpty && DahlService.dahlKey().isNotEmpty) {
+        final activeMode = _mode;
+        _fetchAiSummary(hits, text, activeMode, token);
+      }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Scan gagal: $e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Scan gagal: $e')));
       }
     } finally {
-      if (mounted) setState(() => _busy = false);
+      if (mounted && _busy) setState(() => _busy = false);
     }
+  }
+
+  void _fetchAiSummary(
+      List<AllergenHit> hits, String text, ScanMode activeMode, int token) {
+    setState(() => _aiSummaryFailed = false);
+    _askSummary(hits, text, activeMode).then((aiSummary) {
+      if (!mounted || token != _scanToken || _mode != activeMode) return;
+      if (aiSummary.isNotEmpty) {
+        setState(() {
+          _llmSummary = aiSummary;
+          _aiSummaryFailed = false;
+        });
+      }
+    }).catchError((_) {
+      if (!mounted || token != _scanToken || _mode != activeMode) return;
+      setState(() => _aiSummaryFailed = true);
+    });
   }
 
   String _guessProductName(String text) {
@@ -96,34 +155,37 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
         .map((l) => l.trim())
         .where((l) => l.length > 3 && l.length < 60)
         .toList();
-    return lines.take(1).isNotEmpty ? lines.first : null ?? 'Produk';
+    return lines.isNotEmpty ? lines.first : 'Produk';
   }
 
-  Future<String> _askSummary(List<AllergenHit> hits, String label) async {
-    final dahl = DahlService();
-    final hitText = hits.map((h) => h.label).join(', ');
-    final prompt =
-        'Hasil OCR label produk makanan mendeteksi alergen BPOM berikut: '
+  Future<String> _askSummary(
+      List<AllergenHit> hits, String label, ScanMode mode) async {
+    final hitText = hits.map((h) => '${h.label} (${h.category})').join(', ');
+    final contextLabel = mode == ScanMode.food
+        ? 'produk makanan (alergen BPOM / pemicu makanan)'
+        : 'produk skincare/kosmetik (bahan INCI alergen/iritan)';
+    final prompt = 'Hasil OCR label $contextLabel mendeteksi bahan berikut: '
         '$hitText. Teks label: """${label.length > 1200 ? label.substring(0, 1200) : label}""". '
-        'Rangkum dalam 2-3 kalimat Bahasa Indonesia santai: alergen apa yang '
-        'dikandung produk ini dan untuk siapa saja produk ini berisiko. '
+        'Rangkum dalam 2-3 kalimat Bahasa Indonesia santai: bahan apa yang '
+        'perlu diwaspadai dan untuk jenis kulit/alergi siapa produk ini berisiko. '
         'Tanpa markdown, tanpa JSON, jawab polos saja.';
-    final resp = await http.post(
-      Uri.parse(
-          'https://inference.dahl.global/v1/chat/completions'),
-      headers: {
-        'Authorization': 'Bearer ${DahlService.dahlKey()}',
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({
-        'model': DahlService.dahlModel(),
-        'messages': [
-          {'role': 'user', 'content': prompt}
-        ],
-        'max_tokens': 3000,
-        'temperature': 0.3,
-      }),
-    ).timeout(const Duration(seconds: 90));
+    final resp = await http
+        .post(
+          Uri.parse('https://inference.dahl.global/v1/chat/completions'),
+          headers: {
+            'Authorization': 'Bearer ${DahlService.dahlKey()}',
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({
+            'model': DahlService.dahlModel(),
+            'messages': [
+              {'role': 'user', 'content': prompt}
+            ],
+            'max_tokens': 3000,
+            'temperature': 0.3,
+          }),
+        )
+        .timeout(const Duration(seconds: 90));
     final data = jsonDecode(resp.body);
     var c = data['choices'][0]['message']['content'] ?? '';
     c = c.replaceAll(RegExp(r'<think>.*?</think>', dotAll: true), '');
@@ -131,22 +193,85 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
     return c.trim();
   }
 
+  Color _riskColor(int score) {
+    if (score >= 4) return AppTheme.danger;
+    if (score == 3) return AppTheme.warning;
+    return AppTheme.warning;
+  }
+
   @override
   Widget build(BuildContext context) {
+    Theme.of(context);
+    final isFood = _mode == ScanMode.food;
     return Scaffold(
-      appBar: AppBar(title: const Text('Scan Label Produk')),
-      body: !_kbReady
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                const Text(
-                  'Foto label komposisi produk makanan.\n'
-                  'AlergiQ baca teksnya & cek 14 alergen wajib BPOM — '
-                  'kerja offline, gak butuh internet.',
+      body: CustomScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        slivers: [
+          const NativeSliverHeader(title: 'Scan Label Produk'),
+          if (!_kbReady)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                  20, 12, 20, AppTheme.navBarClearance),
+              sliver: SliverList.list(children: const [
+                SkeletonCard(height: 52, radius: 14),
+                SizedBox(height: 14),
+                SkeletonCard(height: 110, radius: 14),
+                SizedBox(height: 14),
+                SkeletonCard(height: 160, radius: 16),
+              ]),
+            )
+          else
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                  20, 8, 20, AppTheme.navBarClearance),
+              sliver: SliverList.list(children: [
+                SegmentedButton<ScanMode>(
+                  segments: const [
+                    ButtonSegment(
+                      value: ScanMode.food,
+                      label: Text('Makanan (BPOM)'),
+                      icon: Icon(Icons.restaurant_outlined, size: 18),
+                    ),
+                    ButtonSegment(
+                      value: ScanMode.skincare,
+                      label: Text('Skincare (INCI)'),
+                      icon: Icon(Icons.spa_outlined, size: 18),
+                    ),
+                  ],
+                  selected: {_mode},
+                  onSelectionChanged: (s) => _switchMode(s.first),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  isFood
+                      ? 'Foto label komposisi makanan. AlergiQ cek 14 alergen wajib BPOM & pemicu histamin secara offline.'
+                      : 'Foto daftar komposisi (Ingredients/INCI) skincare. AlergiQ deteksi 45 bahan alergen kontak, iritan, & komedogenik secara offline.',
                   style: TextStyle(color: AppTheme.muted, fontSize: 13),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: AppTheme.borderSubtle),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.wb_sunny_outlined,
+                          color: AppTheme.accent, size: 18),
+                      SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Tips: Foto di permukaan datar & hindari pantulan cahaya (anti-glare) agar teks terbaca akurat.',
+                          style:
+                              TextStyle(color: AppTheme.muted, fontSize: 12),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
                 Row(children: [
                   Expanded(
                     child: ElevatedButton.icon(
@@ -166,9 +291,59 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
                     ),
                   ),
                 ]),
+                if (_lastImage != null) ...[
+                  const SizedBox(height: 16),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.file(
+                      _lastImage!,
+                      height: 130,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      cacheHeight: 300,
+                    ),
+                  ),
+                ],
+                if (!_busy && _rawText.isEmpty && _lastImage == null) ...[
+                  const SizedBox(height: 24),
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surface,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: AppTheme.borderSubtle),
+                    ),
+                    child: Column(
+                      children: [
+                        Icon(Icons.document_scanner_outlined,
+                            color: AppTheme.accent, size: 36),
+                        SizedBox(height: 10),
+                        Text(
+                          'Siap memindai label komposisi',
+                          style: TextStyle(
+                            color: AppTheme.text,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 14,
+                          ),
+                        ),
+                        SizedBox(height: 6),
+                        Text(
+                          '1. Pilih mode Makanan atau Skincare di atas.\n'
+                          '2. Ambil foto daftar komposisi (Ingredients).\n'
+                          '3. AlergiQ langsung menandai bahan berisiko secara offline.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              color: AppTheme.muted,
+                              fontSize: 12.5,
+                              height: 1.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
                 if (_busy) ...[
                   const SizedBox(height: 24),
-                  const Center(
+                  Center(
                     child: Column(children: [
                       CircularProgressIndicator(),
                       SizedBox(height: 10),
@@ -182,48 +357,109 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: Colors.redAccent.withOpacity(.10),
-                      border: Border.all(
-                          color: Colors.redAccent.withOpacity(.5)),
+                      color: AppTheme.danger.withOpacity(.08),
+                      border:
+                          Border.all(color: AppTheme.danger.withOpacity(.4)),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Row(children: [
+                        Row(children: [
                           Icon(Icons.warning_amber_rounded,
-                              color: Colors.redAccent),
-                          SizedBox(width: 8),
-                          Text('Alergen BPOM terdeteksi',
+                              color: AppTheme.danger),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              isFood
+                                  ? '${_hits.length} Pemicu Makanan Terdeteksi'
+                                  : '${_hits.length} Bahan Skincare Berisiko Terdeteksi',
                               style: TextStyle(
-                                  color: Colors.redAccent,
-                                  fontWeight: FontWeight.w600)),
+                                  color: AppTheme.danger,
+                                  fontWeight: FontWeight.w600),
+                            ),
+                          ),
                         ]),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: _hits
-                              .map((h) => Chip(
-                                    avatar: const Icon(Icons.close,
-                                        size: 14,
-                                        color: Colors.redAccent),
-                                    label: Flexible(
-                                      child: Text(h.label,
-                                          style: const TextStyle(
-                                              fontSize: 11,
-                                              color: AppTheme.text)),
+                        const SizedBox(height: 12),
+                        ..._hits.map((h) => Container(
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: AppTheme.surface2,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(
+                                    color: _riskColor(h.riskScore)
+                                        .withOpacity(.35)),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          h.label,
+                                          style: TextStyle(
+                                            color: AppTheme.text,
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 13,
+                                          ),
+                                        ),
+                                      ),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: _riskColor(h.riskScore)
+                                              .withOpacity(.18),
+                                          borderRadius:
+                                              BorderRadius.circular(99),
+                                        ),
+                                        child: Text(
+                                          'Risiko ${h.riskScore}/5',
+                                          style: TextStyle(
+                                            color: _riskColor(h.riskScore),
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${h.category} • Cocok: "${h.evidence}"',
+                                    style: TextStyle(
+                                        color: AppTheme.muted, fontSize: 11),
+                                  ),
+                                  if (h.alternative != null &&
+                                      h.alternative!.isNotEmpty) ...[
+                                    const SizedBox(height: 4),
+                                    Text(
+                                      'Alternatif aman: ${h.alternative}',
+                                      style: TextStyle(
+                                          color: AppTheme.success,
+                                          fontSize: 11),
                                     ),
-                                    backgroundColor: AppTheme.surface2,
-                                    side: BorderSide.none,
-                                  ))
-                              .toList(),
-                        ),
+                                  ],
+                                ],
+                              ),
+                            )),
                         if (_llmSummary != null) ...[
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 8),
                           Text(_llmSummary!,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   color: AppTheme.text, fontSize: 13)),
+                        ],
+                        if (_aiSummaryFailed &&
+                            DahlService.dahlKey().isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          TextButton.icon(
+                            onPressed: () => _fetchAiSummary(
+                                _hits, _rawText, _mode, _scanToken),
+                            icon: const Icon(Icons.refresh, size: 16),
+                            label: const Text('Coba lagi ringkasan AI'),
+                          ),
                         ],
                       ],
                     ),
@@ -233,14 +469,17 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: Colors.greenAccent.withOpacity(.08),
+                      color: AppTheme.success.withOpacity(.08),
                       border: Border.all(
-                          color: Colors.greenAccent.withOpacity(.4)),
+                          color: AppTheme.success.withOpacity(.4)),
                       borderRadius: BorderRadius.circular(14),
                     ),
-                    child: const Text(
-                      '✅ Tidak ada dari 14 alergen wajib BPOM terdeteksi di label ini.',
-                      style: TextStyle(color: AppTheme.text, fontSize: 13),
+                    child: Text(
+                      isFood
+                          ? '✅ Tidak ada alergen BPOM atau pemicu makanan berisiko terdeteksi di label ini.'
+                          : '✅ Tidak ada bahan INCI alergen/iritan utama yang terdeteksi di label skincare ini.',
+                      style:
+                          TextStyle(color: AppTheme.text, fontSize: 13),
                     ),
                   ),
                 ],
@@ -251,9 +490,9 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
                         .copyWith(dividerColor: Colors.transparent),
                     child: ExpansionTile(
                       tilePadding: EdgeInsets.zero,
-                      title: const Text('Teks mentah hasil OCR',
-                          style: TextStyle(
-                              color: AppTheme.muted, fontSize: 13)),
+                      title: Text('Teks mentah hasil OCR',
+                          style:
+                              TextStyle(color: AppTheme.muted, fontSize: 13)),
                       children: [
                         Container(
                           width: double.infinity,
@@ -263,15 +502,17 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: SelectableText(_rawText,
-                              style: const TextStyle(
+                              style: TextStyle(
                                   color: AppTheme.muted, fontSize: 12)),
                         ),
                       ],
                     ),
                   ),
                 ],
-              ],
+              ]),
             ),
+        ],
+      ),
     );
   }
 }

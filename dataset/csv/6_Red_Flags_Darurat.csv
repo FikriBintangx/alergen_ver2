@@ -1,0 +1,7 @@
+id,gejala_kritis,tingkat,bahaya,tindakan_segera
+F01,"Sesak napas, napas berbunyi mengi, atau rasa tercekat di tenggorokan",Darurat Kritis,Risiko anafilaksis yang menyumbat jalan napas,Segera panggil ambulans 112/118 atau bawa ke IGD terdekat.
+F02,"Bibir, lidah, atau langit-langit mulut membengkak tebal (angioedema)",Darurat Kritis,Pembengkakan dapat menjalar menutup saluran pernapasan,Segera ke IGD untuk penanganan medis darurat.
+F03,"Pusing berat mendadak, pandangan gelap, lemas lunglai, atau pingsan",Darurat Kritis,Penurunan tekanan darah drastis (syok anafilaksis),"Baringkan pasien dengan posisi kaki lebih tinggi, jangan beri minum saat pingsan, panggil bantuan medis."
+F04,Ruam merah merata di tubuh disertai demam tinggi > 38.5C,Perlu Penanganan Cepat,Tanda infeksi sistemik atau reaksi obat berat (DRESS),Periksakan ke dokter/IGD dalam < 24 jam.
+F05,Kulit melepuh luas seperti luka bakar & sariawan parah di bibir/mata,Darurat Kritis,Kecurigaan Sindrom Stevens-Johnson (SJS) / TEN,Wajib rawat inap dan evaluasi intensif dokter spesialis kulit di IGD.
+F06,Lenting berkelompok satu sisi tubuh mengenai area mata/dahi,Perlu Penanganan Cepat,Herpes Zoster Ophthalmicus (risiko gangguan penglihatan),Segera ke dokter/IGD dalam < 72 jam untuk terapi antivirus.
