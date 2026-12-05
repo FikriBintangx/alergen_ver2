@@ -2528,7 +2528,12 @@
         });
         const data = await resp.json();
         if (data.ok && data.synced_to_sheets) {
-          logActivity('sync', `Tersimpan ke Google Sheets (${tabId})`, `${rows.length} baris`);
+          const ov = loadLocalOverrides();
+          if (ov[tabId]) {
+            delete ov[tabId];
+            saveLocalOverrides(ov);
+          }
+          logActivity('sync', `Tersimpan ke server (${tabId})`, `${rows.length} baris`);
           return true;
         }
       } catch (_) {}
