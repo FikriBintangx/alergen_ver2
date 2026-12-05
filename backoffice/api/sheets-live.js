@@ -71,6 +71,12 @@ function parseCsvRows(text) {
 }
 
 async function fetchLiveApiKeysFromRepo() {
+  if (process.env.ALERGIQ_API_KEYS_JSON) {
+    try {
+      const envData = JSON.parse(process.env.ALERGIQ_API_KEYS_JSON);
+      if (envData && Array.isArray(envData.headers) && Array.isArray(envData.rows)) return envData;
+    } catch (_) {}
+  }
   const ghToken = String(process.env.GITHUB_TOKEN || '').trim();
   if (ghToken) {
     const apiUrl = 'https://api.github.com/repos/FikriBintangx/alergen_ver2/contents/backoffice/public/api_keys.json';
