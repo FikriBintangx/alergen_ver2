@@ -12,6 +12,8 @@ import 'data_loader.dart';
 class RagService {
   static const String _baseUrl =
       String.fromEnvironment('RAG_BASE_URL', defaultValue: '');
+  static const String _backofficeChatUrl =
+      'https://alergiq-backoffice.vercel.app/api/chat';
   static const String _backofficeLiveUrl =
       'https://alergiq-backoffice.vercel.app/api/sheets-live';
 
@@ -21,7 +23,42 @@ class RagService {
   bool get isConfigured => _baseUrl.isNotEmpty;
 
   Future<RagAnswer> ask(String question, {String? context}) async {
-    // 1. Coba panggil AI langsung pakai konfigurasi Active di sheet 8_API_Keys
+    // 1. Coba panggil AI via Vercel /api/chat (cepat ~1-2s, bebas timeout emulator)
+    try {
+      final kb = await OfflineRagEngine.ask(question);
+      final systemPrompt =
+          'Kamu adalah asisten medis edukatif AlergiQ untuk alergi kulit, makanan (14 alergen wajib BPOM), dan bahan skincare INCI. '
+          'Jawab singkat, jelas, terstruktur dalam Bahasa Indonesia, dan utamakan keamanan pasien (arahkan ke IGD bila ada red flags).\n\n'
+          'Referensi Dataset AlergiQ:\n${kb.answer}';
+      final userPrompt = context != null && context.trim().isNotEmpty
+          ? 'Konteks tambahan: $context\n\nPertanyaan: $question'
+          : question;
+
+      final proxyResp = await http
+          .post(Uri.parse(_backofficeChatUrl),
+              headers: {'Content-Type': 'application/json'},
+              body: jsonEncode({
+                'system': systemPrompt,
+                'prompt': userPrompt,
+              }))
+          .timeout(const Duration(seconds: 20));
+      if (proxyResp.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(proxyResp.bodyBytes));
+        if (data['ok'] == true &&
+            (data['answer'] ?? '').toString().trim().isNotEmpty) {
+          return RagAnswer(
+            answer: data['answer'].toString().trim(),
+            sources: kb.sources,
+            offline: false,
+            engine: 'ai',
+          );
+        }
+      }
+    } catch (e) {
+      debugPrint('RagService /api/chat failed: $e');
+    }
+
+    // 2. Fallback: panggil AI langsung pakai konfigurasi Active di sheet 8_API_Keys
     try {
       final activeKeys = await _loadActiveApiKeys();
       if (activeKeys.isNotEmpty) {
