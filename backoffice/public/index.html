@@ -86,15 +86,160 @@
       top: 16px;
       height: calc(100vh - 32px);
       z-index: 30;
+      transition: width 0.26s cubic-bezier(0.22, 1, 0.36, 1), padding 0.24s ease, background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
     }
 
     .sidebar-brand {
-      padding: 4px 8px 14px;
+      padding: 4px 6px 14px;
       display: flex;
       align-items: center;
-      gap: 11px;
+      gap: 10px;
       border-bottom: 1px solid var(--hairline);
       margin-bottom: 10px;
+      position: relative;
+    }
+    .brand-meta { min-width: 0; flex: 1; }
+    .sidebar-toggle-btn {
+      width: 28px;
+      height: 28px;
+      min-width: 28px;
+      min-height: 28px;
+      aspect-ratio: 1 / 1;
+      padding: 0;
+      border-radius: 8px;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      background: rgba(255, 255, 255, 0.82);
+      color: var(--ink-black);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
+    }
+    .sidebar-toggle-btn:hover {
+      background: #ffffff;
+      border-color: var(--ink-black);
+      transform: scale(1.04);
+    }
+    .sidebar-toggle-btn svg {
+      transition: transform 0.2s ease;
+    }
+    .sidebar.minimized .sidebar-toggle-btn svg {
+      transform: rotate(180deg);
+    }
+
+    /* Minimized Transparent Architectural Ruler Mode (Desktop) */
+    .ruler-ticks {
+      display: none;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      margin-top: 6px;
+      pointer-events: none;
+    }
+    .ruler-ticks span {
+      display: block;
+      height: 1.5px;
+      border-radius: 99px;
+      background: rgba(0, 0, 0, 0.30);
+      transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.18s ease, height 0.15s ease;
+    }
+    .ruler-ticks span:nth-child(1) { width: 42px; }
+    .ruler-ticks span:nth-child(2) { width: 28px; }
+    .ruler-ticks span:nth-child(3) { width: 14px; }
+
+    @media (min-width: 769px) {
+      .sidebar.minimized {
+        width: 176px;
+        margin: 16px 0 16px 14px;
+        padding: 14px 6px;
+        background: transparent !important;
+        backdrop-filter: none !important;
+        -webkit-backdrop-filter: none !important;
+        border-color: transparent !important;
+        box-shadow: none !important;
+        border-radius: 0;
+      }
+      .sidebar.minimized .sidebar-brand {
+        border-bottom-color: transparent;
+        padding: 2px 4px 10px;
+        margin-bottom: 6px;
+        gap: 8px;
+      }
+      .sidebar.minimized .brand-icon {
+        width: 34px;
+        height: 34px;
+        min-width: 34px;
+        min-height: 34px;
+        border-radius: 9px;
+      }
+      .sidebar.minimized .brand-meta,
+      .sidebar.minimized .nav-section,
+      .sidebar.minimized .tab-badge,
+      .sidebar.minimized .tab-left svg,
+      .sidebar.minimized .sidebar-footer {
+        display: none;
+      }
+      .sidebar.minimized .sidebar-nav {
+        gap: 6px;
+        padding: 4px 2px;
+        overflow-x: hidden;
+      }
+      .sidebar.minimized .tab-btn {
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: flex-start;
+        gap: 0;
+        padding: 5px 4px 7px;
+        border-radius: 0;
+        border: none;
+        background: transparent !important;
+        box-shadow: none !important;
+        color: rgba(23, 19, 36, 0.56);
+      }
+      .sidebar.minimized .tab-left {
+        width: 100%;
+        gap: 0;
+      }
+      .sidebar.minimized .tab-left span {
+        font-family: 'JetBrains Mono', monospace;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: -0.02em;
+        line-height: 1.25;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .sidebar.minimized .ruler-ticks {
+        display: flex;
+      }
+      .sidebar.minimized .tab-btn:hover {
+        color: var(--ink-black);
+      }
+      .sidebar.minimized .tab-btn:hover .ruler-ticks span {
+        background: rgba(0, 0, 0, 0.72);
+      }
+      .sidebar.minimized .tab-btn:hover .ruler-ticks span:nth-child(1) { width: 52px; }
+      .sidebar.minimized .tab-btn:hover .ruler-ticks span:nth-child(2) { width: 34px; }
+      .sidebar.minimized .tab-btn:hover .ruler-ticks span:nth-child(3) { width: 18px; }
+      .sidebar.minimized .tab-btn.active {
+        color: var(--ink-black);
+      }
+      .sidebar.minimized .tab-btn.active .tab-left span {
+        font-weight: 800;
+        color: var(--ink-black);
+      }
+      .sidebar.minimized .tab-btn.active .ruler-ticks span {
+        background: var(--ink-black);
+      }
+      .sidebar.minimized .tab-btn.active .ruler-ticks span:nth-child(1) {
+        width: 62px;
+        height: 2px;
+      }
+      .sidebar.minimized .tab-btn.active .ruler-ticks span:nth-child(2) { width: 38px; }
+      .sidebar.minimized .tab-btn.active .ruler-ticks span:nth-child(3) { width: 20px; }
     }
     .brand-icon {
       width: 40px;
@@ -771,13 +916,14 @@
 
     @media (max-width: 1120px) {
       .bento-top, .bento-mid, .charts-grid, .redflag-list { grid-template-columns: 1fr; }
-      .sidebar { width: 236px; }
+      .sidebar:not(.minimized) { width: 236px; }
     }
 
     @media (max-width: 768px) {
       html, body { width: 100%; max-width: 100vw; overflow-x: hidden; display: block; }
       .workspace { padding: 12px; }
       .menu-btn { display: inline-flex; }
+      .sidebar-toggle-btn { display: none; }
       .sidebar {
         position: fixed; left: 0; top: 0; bottom: 0;
         margin: 0; height: 100vh; border-radius: 0 24px 24px 0;
@@ -802,20 +948,24 @@
       <div class="brand-icon">
         <img src="/alergiq-deity-icon.png" alt="AlergiQ Deity Logo" />
       </div>
-      <div>
+      <div class="brand-meta">
         <div class="brand-title">AlergiQ Backoffice</div>
         <div class="brand-sub">Expert System Dataset</div>
       </div>
+      <button id="sidebarToggleBtn" class="sidebar-toggle-btn" onclick="toggleRulerSidebar()" title="Minimize ke mode ruler" aria-label="Minimize atau perluas sidebar">
+        <svg class="ico ico-sm" viewBox="0 0 24 24"><polyline points="15 18 9 12 15 6"/></svg>
+      </button>
     </div>
 
     <nav class="sidebar-nav">
       <div class="nav-section">Ringkasan</div>
-      <button id="navDashboard" class="tab-btn active" onclick="showDashboard()">
+      <button id="navDashboard" class="tab-btn active" onclick="showDashboard()" title="Dashboard">
         <span class="tab-left">
           <svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>
           <span>Dashboard</span>
         </span>
         <span class="tab-badge">Live</span>
+        <div class="ruler-ticks" aria-hidden="true"><span></span><span></span><span></span></div>
       </button>
 
       <div class="nav-section">Dataset Sheets (7)</div>
@@ -1112,6 +1262,24 @@
       document.getElementById('sidebarOverlay').classList.toggle('open', open);
     }
 
+    function toggleRulerSidebar(forceState) {
+      const sb = document.getElementById('sidebar');
+      const next = typeof forceState === 'boolean' ? forceState : !sb.classList.contains('minimized');
+      sb.classList.toggle('minimized', next);
+      const btn = document.getElementById('sidebarToggleBtn');
+      if (btn) btn.title = next ? 'Perluas sidebar glass' : 'Minimize ke mode ruler';
+      try { localStorage.setItem('alergiq_sidebar_ruler', next ? '1' : '0'); } catch (_) {}
+      setTimeout(() => { Object.values(charts).forEach(ch => ch && ch.resize()); }, 280);
+    }
+
+    (function restoreSidebarState() {
+      try {
+        if (window.innerWidth > 768 && localStorage.getItem('alergiq_sidebar_ruler') === '1') {
+          toggleRulerSidebar(true);
+        }
+      } catch (_) {}
+    })();
+
     function formatClock(iso) {
       const d = iso ? new Date(iso) : new Date();
       return d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -1217,12 +1385,13 @@
     function renderTabs() {
       document.getElementById('navDashboard').classList.toggle('active', activeTab === 'dashboard');
       document.getElementById('tabList').innerHTML = (meta.tabs || []).map(t => `
-        <button class="tab-btn ${t.id === activeTab ? 'active' : ''}" onclick="selectTab('${t.id}')">
+        <button class="tab-btn ${t.id === activeTab ? 'active' : ''}" onclick="selectTab('${t.id}')" title="${escapeHtml(t.label)}">
           <span class="tab-left">
             ${TAB_ICONS[t.id] || '<svg class="ico" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/></svg>'}
             <span>${escapeHtml(t.label)}</span>
           </span>
           <span class="tab-badge">${meta.counts[t.id] ?? 0}</span>
+          <div class="ruler-ticks" aria-hidden="true"><span></span><span></span><span></span></div>
         </button>
       `).join('');
     }
