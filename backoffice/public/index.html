@@ -2177,7 +2177,7 @@
             }
             if (activeTab === '8_API_Keys' && hdr === 'status') {
               const isAct = String(c || '').trim().toLowerCase() === 'active';
-              return `<td><button type="button" class="btn" onclick="toggleApiKeyStatus(${idx})" style="height:26px;padding:0 10px;font-size:11px;border-radius:99px;background:${isAct ? 'var(--emerald-bg)' : 'var(--rose-bg)'};border-color:${isAct ? 'rgba(22,163,74,0.35)' : 'var(--rose-border)'};color:${isAct ? 'var(--emerald)' : 'var(--rose)'};">${isAct ? '● Active' : '○ ' + escapeHtml(c || 'Disabled')}</button></td>`;
+              return `<td style="white-space:nowrap;"><button type="button" class="btn" onclick="toggleApiKeyStatus(${idx})" style="height:28px;padding:0 11px;font-size:11px;border-radius:99px;white-space:nowrap;display:inline-flex;align-items:center;gap:5px;flex-shrink:0;background:${isAct ? 'var(--emerald-bg)' : 'var(--rose-bg)'};border-color:${isAct ? 'rgba(22,163,74,0.35)' : 'var(--rose-border)'};color:${isAct ? 'var(--emerald)' : 'var(--rose)'};">${isAct ? '● Active' : '○ ' + escapeHtml(c || 'Disabled')}</button></td>`;
             }
             return `<td>${escapeHtml(c)}</td>`;
           }).join('')}
