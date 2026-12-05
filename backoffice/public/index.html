@@ -1595,6 +1595,10 @@
             <input id="searchInput" class="search-input" type="text" placeholder="Cari ID, nama, gejala, makanan, bahan INCI, atau ciri visual..." oninput="renderTable()" />
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <button id="bulkDeleteBtn" class="btn hidden" onclick="deleteSelectedApiKeys()" style="background:var(--rose-bg);border-color:var(--rose-border);color:var(--rose);">
+              <svg class="ico ico-sm" style="stroke:var(--rose);" viewBox="0 0 24 24"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+              <span id="bulkDeleteLabel">Hapus (0)</span>
+            </button>
             <button id="globalAiToggleBtn" class="btn hidden" onclick="toggleGlobalAiChat()" title="Aktifkan/Nonaktifkan penggunaan API Key untuk Chat secara global">
               <span id="globalAiDot" class="live-dot"></span>
               <span id="globalAiLabel">Chat AI: Aktif</span>
@@ -2263,11 +2267,66 @@
       showToast(`${row[0] || 'API Key'} → ${next}`);
     }
 
+    let selectedApiIndices = new Set();
+
+    function updateBulkDeleteBar() {
+      const btn = document.getElementById('bulkDeleteBtn');
+      const lbl = document.getElementById('bulkDeleteLabel');
+      if (!btn || !lbl) return;
+      const show = activeTab === '8_API_Keys' && selectedApiIndices.size > 0;
+      btn.classList.toggle('hidden', !show);
+      lbl.textContent = `Hapus (${selectedApiIndices.size})`;
+    }
+
+    function toggleSelectAllApiKeys(checked) {
+      selectedApiIndices.clear();
+      if (checked) {
+        (currentData.rows || []).forEach((_, idx) => selectedApiIndices.add(idx));
+      }
+      renderTable();
+    }
+
+    function toggleSelectApiKey(idx, checked) {
+      if (checked) selectedApiIndices.add(idx);
+      else selectedApiIndices.delete(idx);
+      updateBulkDeleteBar();
+    }
+
+    function deleteSelectedApiKeys() {
+      if (!selectedApiIndices.size) return;
+      const removedIds = [];
+      const remaining = (currentData.rows || []).filter((r, idx) => {
+        if (selectedApiIndices.has(idx)) {
+          removedIds.push(r[0] || `#${idx + 1}`);
+          return false;
+        }
+        return true;
+      });
+      selectedApiIndices.clear();
+      currentData.rows = remaining;
+      if (allSheets['8_API_Keys']) allSheets['8_API_Keys'].rows = remaining;
+      if (meta && meta.counts) meta.counts['8_API_Keys'] = remaining.length;
+      const ov = loadLocalOverrides();
+      ov['8_API_Keys'] = remaining;
+      saveLocalOverrides(ov);
+      updateKpis();
+      renderTabs();
+      renderTable();
+      logActivity('data', `Hapus ${removedIds.length} API Key`, removedIds.join(', '));
+      showToast(`${removedIds.length} API Key dihapus`);
+    }
+
     function renderTable() {
       renderGlobalAiToggle();
+      updateBulkDeleteBar();
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const isApiTab = activeTab === '8_API_Keys';
+      const allSelected = isApiTab && currentData.rows.length > 0 && selectedApiIndices.size === currentData.rows.length;
+      const selectAllTh = isApiTab
+        ? `<th style="width:36px;min-width:36px;text-align:center;"><input type="checkbox" ${allSelected ? 'checked' : ''} onchange="toggleSelectAllApiKeys(this.checked)" style="width:15px;height:15px;accent-color:var(--ink-black);cursor:pointer;" aria-label="Pilih semua API Key" /></th>`
+        : '';
       document.getElementById('tableHead').innerHTML =
-        '<tr>' + currentData.headers.map((h, ci) => {
+        '<tr>' + selectAllTh + currentData.headers.map((h, ci) => {
           const cls = ci === 0 ? ' class="sticky-col-0"' : (ci === 1 ? ' class="sticky-col-1"' : '');
           return `<th${cls}>${escapeHtml(h)}</th>`;
         }).join('') + '<th class="sticky-col-act">Aksi</th></tr>';
@@ -2277,12 +2336,13 @@
 
       const body = document.getElementById('tableBody');
       if (!filtered.length) {
-        body.innerHTML = `<tr><td colspan="${currentData.headers.length + 1}" style="color:var(--muted);padding:24px;">Tidak ada data yang cocok.</td></tr>`;
+        body.innerHTML = `<tr><td colspan="${currentData.headers.length + (isApiTab ? 2 : 1)}" style="color:var(--muted);padding:24px;">Tidak ada data yang cocok.</td></tr>`;
         updateTableScrollState();
         return;
       }
       body.innerHTML = filtered.map(({ r, idx }) => `
         <tr>
+          ${isApiTab ? `<td style="text-align:center;vertical-align:middle;"><input type="checkbox" ${selectedApiIndices.has(idx) ? 'checked' : ''} onchange="toggleSelectApiKey(${idx}, this.checked)" style="width:15px;height:15px;accent-color:var(--ink-black);cursor:pointer;" aria-label="Pilih ${escapeHtml(r[0] || '')}" /></td>` : ''}
           ${r.map((c, ci) => {
             if (ci === 0) return `<td class="sticky-col-0"><span class="id-pill">${escapeHtml(c)}</span></td>`;
             if (ci === 1) return `<td class="sticky-col-1">${escapeHtml(c)}</td>`;
