@@ -1,0 +1,20 @@
+[
+  {
+    "ts": "2026-12-07T18:14:29.746Z",
+    "status": "FAIL",
+    "provider": "-",
+    "model": "-",
+    "latencyMs": 170,
+    "prompt": "halo",
+    "error": "Tidak ada API key Active"
+  },
+  {
+    "ts": "2026-12-07T18:14:29.746Z",
+    "status": "FAIL",
+    "provider": "-",
+    "model": "-",
+    "latencyMs": 170,
+    "prompt": "halo",
+    "error": "Tidak ada API key Active"
+  }
+]
