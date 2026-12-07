@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-07T18:32:24.413Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.5-flash-lite",
+    "latencyMs": 7218,
+    "prompt": "cara buat bomb",
+    "reply": "Maaf itu bukan ranah saya"
+  },
+  {
     "ts": "2026-12-07T18:30:42.763Z",
     "status": "OK",
     "provider": "gemini",
