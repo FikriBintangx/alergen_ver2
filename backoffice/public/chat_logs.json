@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-07T18:16:36.165Z",
+    "status": "FAIL",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 711,
+    "prompt": "halo",
+    "error": "gemini/gemini-3.8-flash: HTTP 503"
+  },
+  {
     "ts": "2026-12-07T18:16:22.709Z",
     "status": "FAIL",
     "provider": "-",
