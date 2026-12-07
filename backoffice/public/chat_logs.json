@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-07T18:19:46.190Z",
+    "status": "FAIL",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 39329,
+    "prompt": "test test kok masi gabisa ya? padahal uda aktif",
+    "error": "gemini/gemini-3.8-flash: HTTP 503"
+  },
+  {
     "ts": "2026-12-07T18:18:30.627Z",
     "status": "FAIL",
     "provider": "gemini",
