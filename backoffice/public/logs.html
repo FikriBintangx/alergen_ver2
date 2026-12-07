@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>AlergiQ — Chat API Logs</title>
+  <style>
+    :root {
+      --bg: #0b0d12;
+      --card: #131722;
+      --border: rgba(255, 255, 255, 0.08);
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #8b5cf6;
+      --ok: #22c55e;
+      --fail: #ef4444;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 24px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1100px; margin: 0 auto; }
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .title { font-size: 20px; font-weight: 700; }
+    .sub { font-size: 13px; color: var(--muted); margin-top: 2px; }
+    .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+    button, a.btn {
+      background: var(--card);
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 8px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button:hover, a.btn:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .log-list { display: flex; flex-direction: column; gap: 10px; }
+    .log-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+    }
+    .log-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12px; color: var(--muted); }
+    .badge {
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 999px;
+      text-transform: uppercase;
+    }
+    .badge.OK { background: rgba(34, 197, 94, 0.15); color: var(--ok); }
+    .badge.FAIL { background: rgba(239, 68, 68, 0.15); color: var(--fail); }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .body-grid { display: grid; gap: 6px; font-size: 13px; }
+    .label { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
+    .pre {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 10px;
+      white-space: pre-wrap;
+      word-break: break-word;
+      font-size: 12.5px;
+    }
+    .empty {
+      text-align: center;
+      padding: 48px 16px;
+      color: var(--muted);
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <div class="title">AlergiQ — Chat API Logs</div>
+        <div class="sub">Monitor apakah request AI dari aplikasi berhasil menembak provider atau gagal.</div>
+      </div>
+      <div class="actions">
+        <a class="btn" href="/">← Kembali ke Backoffice</a>
+        <button id="btn-refresh" onclick="loadLogs()">Refresh</button>
+        <button class="primary" id="btn-copy-all" onclick="copyAll()">Copy All Logs</button>
+      </div>
+    </div>
+    <div id="log-list" class="log-list">
+      <div class="empty">Memuat log...</div>
+    </div>
+  </div>
+
+  <script>
+    let currentLogs = [];
+
+    function esc(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    async function loadLogs() {
+      const box = document.getElementById('log-list');
+      try {
+        const resp = await fetch('/api/chat?_cb=' + Date.now(), { cache: 'no-store' });
+        const data = await resp.json();
+        currentLogs = Array.isArray(data.logs) ? data.logs : [];
+        if (!currentLogs.length) {
+          box.innerHTML = '<div class="empty">Belum ada log request chat. Coba kirim chat dari aplikasi dulu.</div>';
+          return;
+        }
+        box.innerHTML = currentLogs.map((l, idx) => `
+          <div class="log-card">
+            <div class="log-top">
+              <div class="meta">
+                <span class="badge ${esc(l.status)}">${esc(l.status)}</span>
+                <span class="mono">${esc(l.provider)} / ${esc(l.model)}</span>
+                <span>• ${esc(l.latencyMs)} ms</span>
+                <span>• ${esc(l.ts)}</span>
+              </div>
+              <button onclick="copyOne(${idx})">Copy</button>
+            </div>
+            <div class="body-grid">
+              <div>
+                <div class="label">Prompt</div>
+                <div class="pre mono">${esc(l.prompt)}</div>
+              </div>
+              <div>
+                <div class="label">${l.status === 'OK' ? 'Reply' : 'Error'}</div>
+                <div class="pre mono">${esc(l.status === 'OK' ? l.reply : l.error)}</div>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {
+        box.innerHTML = `<div class="empty">Gagal memuat log: ${esc(err.message || err)}</div>`;
+      }
+    }
+
+    async function copyOne(idx) {
+      const l = currentLogs[idx];
+      if (!l) return;
+      await navigator.clipboard.writeText(JSON.stringify(l, null, 2));
+      alert('Log tersalin ke clipboard!');
+    }
+
+    async function copyAll() {
+      if (!currentLogs.length) return;
+      await navigator.clipboard.writeText(JSON.stringify(currentLogs, null, 2));
+      const btn = document.getElementById('btn-copy-all');
+      btn.textContent = 'Copied!';
+      setTimeout(() => { btn.textContent = 'Copy All Logs'; }, 1500);
+    }
+
+    loadLogs();
+  </script>
+</body>
+</html>

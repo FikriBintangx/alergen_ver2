@@ -1,5 +1,12 @@
-// Vercel Serverless API: POST /api/chat
-// Proxies AI chat from Flutter app using active config in 8_API_Keys (ALERGIQ_API_KEYS_JSON).
+// Vercel Serverless API: POST /api/chat & GET /api/chat (logs)
+// Proxies AI chat from Flutter app using live active config in backoffice/public/api_keys.json.
+
+const fs = require('fs');
+const path = require('path');
+
+const REPO = 'FikriBintangx/alergen_ver2';
+const KEYS_PATH = 'backoffice/public/api_keys.json';
+const LOGS_PATH = 'backoffice/public/chat_logs.json';
 
 const DEFAULTS = {
   gemini: 'https://generativelanguage.googleapis.com/v1beta',
@@ -10,48 +17,182 @@ const DEFAULTS = {
   deepseek: 'https://api.deepseek.com/v1',
 };
 
-function getActiveConfigs() {
-  if (!process.env.ALERGIQ_API_KEYS_JSON) return [];
-  try {
-    const data = JSON.parse(process.env.ALERGIQ_API_KEYS_JSON);
-    const headers = (data.headers || []).map((h) => String(h).toLowerCase());
-    const iProv = headers.indexOf('provider');
-    const iModel = headers.indexOf('model');
-    const iBase = headers.indexOf('base_url');
-    const iKey = headers.indexOf('api_key');
-    const iStatus = headers.indexOf('status');
-    const iPrio = headers.indexOf('priority');
-    return (data.rows || [])
-      .map((r) => ({
-        provider: String(r[iProv] || '').trim().toLowerCase(),
-        model: String(r[iModel] || '').trim(),
-        baseUrl: String(r[iBase] || '').trim().replace(/\/+$/, ''),
-        apiKey: String(r[iKey] || '').trim(),
-        status: String(r[iStatus] || '').trim().toLowerCase(),
-        priority: parseInt(r[iPrio] || '999', 10) || 999,
-      }))
-      .filter((c) => c.status === 'active' && c.apiKey)
-      .sort((a, b) => a.priority - b.priority);
-  } catch (_) {
-    return [];
+// In-memory ring buffer fallback when GITHUB_TOKEN is not set
+const memoryLogs = [];
+
+function parseActiveConfigs(data) {
+  if (!data || !Array.isArray(data.headers) || !Array.isArray(data.rows)) return [];
+  const headers = data.headers.map((h) => String(h).toLowerCase());
+  const iProv = headers.indexOf('provider');
+  const iModel = headers.indexOf('model');
+  const iBase = headers.indexOf('base_url');
+  const iKey = headers.indexOf('api_key');
+  const iStatus = headers.indexOf('status');
+  const iPrio = headers.indexOf('priority');
+  return data.rows
+    .map((r) => ({
+      provider: String(r[iProv] || '').trim().toLowerCase(),
+      model: String(r[iModel] || '').trim(),
+      baseUrl: String(r[iBase] || '').trim().replace(/\/+$/, ''),
+      apiKey: String(r[iKey] || '').trim(),
+      status: String(r[iStatus] || '').trim().toLowerCase(),
+      priority: parseInt(r[iPrio] || '999', 10) || 999,
+    }))
+    .filter((c) => c.status === 'active' && c.apiKey)
+    .sort((a, b) => a.priority - b.priority);
+}
+
+async function getActiveConfigs() {
+  const ghToken = String(process.env.GITHUB_TOKEN || '').trim();
+  if (ghToken) {
+    try {
+      const resp = await fetch(`https://api.github.com/repos/${REPO}/contents/${KEYS_PATH}`, {
+        cache: 'no-store',
+        headers: {
+          Authorization: `Bearer ${ghToken}`,
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'AlergiQ-Backoffice',
+        },
+      });
+      if (resp.ok) {
+        const meta = await resp.json();
+        if (meta && meta.content) {
+          const data = JSON.parse(Buffer.from(meta.content, 'base64').toString('utf8'));
+          const parsed = parseActiveConfigs(data);
+          if (parsed.length || (data && Array.isArray(data.rows))) return parsed;
+        }
+      }
+    } catch (_) {}
   }
+
+  try {
+    const rawResp = await fetch(
+      `https://raw.githubusercontent.com/${REPO}/main/${KEYS_PATH}?_cb=${Date.now()}`,
+      { cache: 'no-store' }
+    );
+    if (rawResp.ok) {
+      const data = await rawResp.json();
+      const parsed = parseActiveConfigs(data);
+      if (parsed.length || (data && Array.isArray(data.rows))) return parsed;
+    }
+  } catch (_) {}
+
+  try {
+    const localFile = path.join(__dirname, '..', 'public', 'api_keys.json');
+    if (fs.existsSync(localFile)) {
+      const data = JSON.parse(fs.readFileSync(localFile, 'utf8'));
+      const parsed = parseActiveConfigs(data);
+      if (parsed.length || (data && Array.isArray(data.rows))) return parsed;
+    }
+  } catch (_) {}
+
+  if (process.env.ALERGIQ_API_KEYS_JSON) {
+    try {
+      return parseActiveConfigs(JSON.parse(process.env.ALERGIQ_API_KEYS_JSON));
+    } catch (_) {}
+  }
+
+  return [];
+}
+
+async function readLogsFromGitHub() {
+  const ghToken = String(process.env.GITHUB_TOKEN || '').trim();
+  if (ghToken) {
+    try {
+      const resp = await fetch(`https://api.github.com/repos/${REPO}/contents/${LOGS_PATH}`, {
+        cache: 'no-store',
+        headers: {
+          Authorization: `Bearer ${ghToken}`,
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'AlergiQ-Backoffice',
+        },
+      });
+      if (resp.ok) {
+        const meta = await resp.json();
+        if (meta && meta.content) {
+          const parsed = JSON.parse(Buffer.from(meta.content, 'base64').toString('utf8'));
+          return { logs: Array.isArray(parsed) ? parsed : [], sha: meta.sha };
+        }
+      }
+    } catch (_) {}
+  }
+  try {
+    const rawResp = await fetch(
+      `https://raw.githubusercontent.com/${REPO}/main/${LOGS_PATH}?_cb=${Date.now()}`,
+      { cache: 'no-store' }
+    );
+    if (rawResp.ok) {
+      const parsed = await rawResp.json();
+      return { logs: Array.isArray(parsed) ? parsed : [], sha: undefined };
+    }
+  } catch (_) {}
+  return { logs: [...memoryLogs], sha: undefined };
+}
+
+async function appendChatLog(entry) {
+  memoryLogs.unshift(entry);
+  if (memoryLogs.length > 100) memoryLogs.length = 100;
+
+  const ghToken = String(process.env.GITHUB_TOKEN || '').trim();
+  if (!ghToken) return;
+
+  try {
+    const apiUrl = `https://api.github.com/repos/${REPO}/contents/${LOGS_PATH}`;
+    const { logs, sha } = await readLogsFromGitHub();
+    const updated = [entry, ...logs].slice(0, 100);
+    await fetch(apiUrl, {
+      method: 'PUT',
+      headers: {
+        Authorization: `Bearer ${ghToken}`,
+        Accept: 'application/vnd.github+json',
+        'Content-Type': 'application/json',
+        'User-Agent': 'AlergiQ-Backoffice',
+      },
+      body: JSON.stringify({
+        message: `chore(logs): ${entry.status} ${entry.provider || '-'}`,
+        content: Buffer.from(JSON.stringify(updated, null, 2) + '\n', 'utf8').toString('base64'),
+        ...(sha ? { sha } : {}),
+        branch: 'main',
+      }),
+    });
+  } catch (_) {}
 }
 
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
   if (req.method === 'OPTIONS') return res.status(200).end();
+
+  if (req.method === 'GET') {
+    const { logs } = await readLogsFromGitHub();
+    return res.status(200).json({ ok: true, logs });
+  }
+
   if (req.method !== 'POST') return res.status(405).json({ ok: false, message: 'Method not allowed' });
 
+  const startedAt = Date.now();
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
   const systemPrompt = String(body.system || '').trim();
   const userPrompt = String(body.prompt || '').trim();
   if (!userPrompt) return res.status(400).json({ ok: false, message: 'prompt wajib diisi' });
 
-  const configs = getActiveConfigs();
-  if (!configs.length) return res.status(200).json({ ok: false, message: 'Tidak ada API key Active' });
+  const configs = await getActiveConfigs();
+  if (!configs.length) {
+    await appendChatLog({
+      ts: new Date().toISOString(),
+      status: 'FAIL',
+      provider: '-',
+      model: '-',
+      latencyMs: Date.now() - startedAt,
+      prompt: userPrompt.slice(0, 200),
+      error: 'Tidak ada API key Active',
+    });
+    return res.status(200).json({ ok: false, message: 'Tidak ada API key Active' });
+  }
 
+  const errors = [];
   for (const cfg of configs) {
     try {
       const base = cfg.baseUrl || DEFAULTS[cfg.provider] || '';
@@ -68,10 +209,24 @@ module.exports = async function handler(req, res) {
             }),
           }
         );
-        if (!resp.ok) continue;
+        if (!resp.ok) {
+          errors.push(`${cfg.provider}/${cfg.model}: HTTP ${resp.status}`);
+          continue;
+        }
         const data = await resp.json();
         const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        if (text.trim()) return res.status(200).json({ ok: true, answer: text.trim(), provider: cfg.provider, model: cfg.model });
+        if (text.trim()) {
+          await appendChatLog({
+            ts: new Date().toISOString(),
+            status: 'OK',
+            provider: cfg.provider,
+            model: cfg.model,
+            latencyMs: Date.now() - startedAt,
+            prompt: userPrompt.slice(0, 200),
+            reply: text.trim().slice(0, 200),
+          });
+          return res.status(200).json({ ok: true, answer: text.trim(), provider: cfg.provider, model: cfg.model });
+        }
       } else if (cfg.provider === 'anthropic') {
         const resp = await fetch(`${base}/messages`, {
           method: 'POST',
@@ -87,10 +242,24 @@ module.exports = async function handler(req, res) {
             messages: [{ role: 'user', content: userPrompt }],
           }),
         });
-        if (!resp.ok) continue;
+        if (!resp.ok) {
+          errors.push(`${cfg.provider}/${cfg.model}: HTTP ${resp.status}`);
+          continue;
+        }
         const data = await resp.json();
         const text = data?.content?.[0]?.text || '';
-        if (text.trim()) return res.status(200).json({ ok: true, answer: text.trim(), provider: cfg.provider, model: cfg.model });
+        if (text.trim()) {
+          await appendChatLog({
+            ts: new Date().toISOString(),
+            status: 'OK',
+            provider: cfg.provider,
+            model: cfg.model,
+            latencyMs: Date.now() - startedAt,
+            prompt: userPrompt.slice(0, 200),
+            reply: text.trim().slice(0, 200),
+          });
+          return res.status(200).json({ ok: true, answer: text.trim(), provider: cfg.provider, model: cfg.model });
+        }
       } else {
         const resp = await fetch(`${base}/chat/completions`, {
           method: 'POST',
@@ -106,13 +275,38 @@ module.exports = async function handler(req, res) {
             ],
           }),
         });
-        if (!resp.ok) continue;
+        if (!resp.ok) {
+          errors.push(`${cfg.provider}/${cfg.model}: HTTP ${resp.status}`);
+          continue;
+        }
         const data = await resp.json();
         const text = data?.choices?.[0]?.message?.content || '';
-        if (text.trim()) return res.status(200).json({ ok: true, answer: text.trim(), provider: cfg.provider, model: cfg.model });
+        if (text.trim()) {
+          await appendChatLog({
+            ts: new Date().toISOString(),
+            status: 'OK',
+            provider: cfg.provider,
+            model: cfg.model,
+            latencyMs: Date.now() - startedAt,
+            prompt: userPrompt.slice(0, 200),
+            reply: text.trim().slice(0, 200),
+          });
+          return res.status(200).json({ ok: true, answer: text.trim(), provider: cfg.provider, model: cfg.model });
+        }
       }
-    } catch (_) {}
+    } catch (err) {
+      errors.push(`${cfg.provider}/${cfg.model}: ${String(err.message || err)}`);
+    }
   }
 
+  await appendChatLog({
+    ts: new Date().toISOString(),
+    status: 'FAIL',
+    provider: configs.map((c) => c.provider).join(','),
+    model: configs.map((c) => c.model).join(','),
+    latencyMs: Date.now() - startedAt,
+    prompt: userPrompt.slice(0, 200),
+    error: errors.join(' | ') || 'Semua provider Active gagal merespons',
+  });
   return res.status(200).json({ ok: false, message: 'Semua provider Active gagal merespons' });
 };
