@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-07T18:23:02.797Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.5-flash-lite",
+    "latencyMs": 1866,
+    "prompt": "halo",
+    "reply": "Halo! Ada yang bisa saya bantu hari ini?"
+  },
+  {
     "ts": "2026-12-07T18:22:52.988Z",
     "status": "FAIL",
     "provider": "gemini",
