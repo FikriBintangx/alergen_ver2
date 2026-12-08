@@ -31,7 +31,19 @@ class RagService {
         .trim();
   }
 
-  Future<RagAnswer> ask(String question, {String? context}) async {
+  Future<RagAnswer> ask(
+    String question, {
+    String? context,
+    bool forceOffline = false,
+  }) async {
+    if (forceOffline) {
+      final kb = await OfflineRagEngine.ask(question);
+      return RagAnswer(
+        answer: _cleanSymbols(kb.answer),
+        sources: kb.sources,
+        engine: 'dataset',
+      );
+    }
     // 1. Coba panggil AI via Vercel /api/chat (cepat ~1-2s, bebas timeout emulator)
     try {
       final kb = await OfflineRagEngine.ask(question);

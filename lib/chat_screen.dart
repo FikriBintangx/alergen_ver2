@@ -1,5 +1,8 @@
+import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 
 import 'cat_mascot.dart';
 import 'local_db.dart';
@@ -30,18 +33,24 @@ class _Msg {
 class _StarterItem {
   final IconData icon;
   final String text;
-  const _StarterItem(this.icon, this.text);
+  final String prompt;
+  final String? answer;
+  const _StarterItem(this.icon, this.text, [String? prompt, this.answer])
+      : prompt = prompt ?? text;
 }
 
-class _ChatScreenState extends State<ChatScreen> {
+class _ChatScreenState extends State<ChatScreen>
+    with SingleTickerProviderStateMixin {
   final _ctrl = TextEditingController();
   final _scroll = ScrollController();
   final _rag = RagService();
 
   final List<_Msg> _msgs = [];
   bool _loading = false;
+  bool _aiOnline = false;
+  late final AnimationController _mascotAnim;
 
-  static const List<_StarterItem> _starterPrompts = [
+  static const List<_StarterItem> _defaultPrompts = [
     _StarterItem(
       Icons.warning_amber_rounded,
       'Apa tanda bahaya alergi berat?',
@@ -60,10 +69,85 @@ class _ChatScreenState extends State<ChatScreen> {
     ),
   ];
 
+  List<_StarterItem> _starterPrompts = List.of(_defaultPrompts);
+
   @override
   void initState() {
     super.initState();
+    _mascotAnim = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2600),
+    );
     _loadHistory();
+    _loadFaq();
+    _checkAiOnline();
+  }
+
+  Future<void> _checkAiOnline() async {
+    try {
+      final resp = await http
+          .get(Uri.parse(
+              'https://alergiq-backoffice.vercel.app/api/sheets-live?_cb=${DateTime.now().millisecondsSinceEpoch}'))
+          .timeout(const Duration(seconds: 6));
+      if (resp.statusCode != 200) return;
+      final data = jsonDecode(resp.body);
+      final sheets = data is Map ? data['sheets'] : null;
+      final apiTab = sheets is Map ? sheets['8_API_Keys'] : null;
+      final rows = apiTab is Map ? apiTab['rows'] : null;
+      final active = rows is List &&
+          rows.any((r) =>
+              r is List &&
+              r.length > 6 &&
+              r[5].toString().trim().isNotEmpty &&
+              r[6].toString().trim().toLowerCase() == 'active');
+      if (!mounted) return;
+      setState(() => _aiOnline = active);
+      if (active) {
+        _mascotAnim.repeat(reverse: true);
+      } else {
+        _mascotAnim.stop();
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadFaq() async {
+    try {
+      final resp = await http
+          .get(Uri.parse(
+              'https://alergiq-backoffice.vercel.app/api/faq?_cb=${DateTime.now().millisecondsSinceEpoch}'))
+          .timeout(const Duration(seconds: 6));
+      if (resp.statusCode != 200) return;
+      final data = jsonDecode(resp.body);
+      final items = data is Map ? data['items'] : null;
+      if (items is! List || items.isEmpty) return;
+      const icons = [
+        Icons.auto_awesome_outlined,
+        Icons.spa_outlined,
+        Icons.healing_outlined,
+        Icons.warning_amber_rounded,
+        Icons.restaurant_outlined,
+      ];
+      final loaded = <_StarterItem>[];
+      for (var i = 0; i < items.length; i++) {
+        final it = items[i];
+        if (it is Map) {
+          final label = (it['label'] ?? '').toString().trim();
+          final prompt = (it['prompt'] ?? label).toString().trim();
+          final answer = (it['answer'] ?? '').toString().trim();
+          if (label.isNotEmpty) {
+            loaded.add(_StarterItem(
+              icons[i % icons.length],
+              label,
+              prompt,
+              answer.isNotEmpty ? answer : null,
+            ));
+          }
+        }
+      }
+      if (loaded.isNotEmpty && mounted) {
+        setState(() => _starterPrompts = loaded);
+      }
+    } catch (_) {}
   }
 
   Future<void> _loadHistory() async {
@@ -95,6 +179,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   void dispose() {
+    _mascotAnim.dispose();
     _ctrl.dispose();
     _scroll.dispose();
     super.dispose();
@@ -112,7 +197,7 @@ class _ChatScreenState extends State<ChatScreen> {
     LocalDb.saveChatMessage('user', q);
     _scrollDown();
     try {
-      final ans = await _rag.ask(q);
+      final ans = await _rag.ask(q, forceOffline: !_aiOnline);
       LocalDb.saveChatMessage('assistant', ans.answer);
       if (!mounted) return;
       setState(() {
@@ -158,7 +243,26 @@ class _ChatScreenState extends State<ChatScreen> {
       child: Column(
         children: [
           const SizedBox(height: 12),
-          const ExcludeSemantics(child: CatMascot(size: 76)),
+          ExcludeSemantics(
+            child: AnimatedBuilder(
+              animation: _mascotAnim,
+              builder: (_, child) {
+                if (!_aiOnline) return child!;
+                final t = Curves.easeInOutSine.transform(_mascotAnim.value);
+                final dy = (t - 0.5) * -10.0;
+                final scale = 0.98 + t * 0.06;
+                final angle = (t - 0.5) * 0.08;
+                return Transform.translate(
+                  offset: Offset(0, dy),
+                  child: Transform.rotate(
+                    angle: angle,
+                    child: Transform.scale(scale: scale, child: child),
+                  ),
+                );
+              },
+              child: const CatMascot(size: 76),
+            ),
+          ),
           const SizedBox(height: 16),
           Text(
             'Ada yang ingin ditanyakan?',
@@ -190,7 +294,7 @@ class _ChatScreenState extends State<ChatScreen> {
               padding: EdgeInsets.only(
                   bottom: i == _starterPrompts.length - 1 ? 0 : 12),
               child: TapScale(
-                onTap: () => _send(item.text),
+                onTap: () => _handleStarterTap(item),
                 child: Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
@@ -480,14 +584,74 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Future<void> _handleStarterTap(_StarterItem item) async {
+    if (item.answer != null && item.answer!.isNotEmpty) {
+      HapticFeedback.lightImpact();
+      setState(() {
+        _msgs.add(_Msg(user: true, text: item.prompt));
+        _msgs.add(_Msg(
+          user: false,
+          text: item.answer!,
+          sources: const ['FAQ Instan Backoffice'],
+          engine: 'dataset',
+        ));
+      });
+      LocalDb.saveChatMessage('user', item.prompt);
+      LocalDb.saveChatMessage('assistant', item.answer!);
+      _scrollDown();
+      return;
+    }
+    await _send(item.prompt);
+  }
+
   Widget _buildComposer(double bottomPad) {
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 8, 20, bottomPad),
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
-        decoration: BoxDecoration(
-          color: AppTheme.surface,
-          borderRadius: BorderRadius.circular(26),
+      padding: EdgeInsets.fromLTRB(20, 4, 20, bottomPad),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (_msgs.isNotEmpty && _starterPrompts.isNotEmpty && !_loading)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: SizedBox(
+                height: 34,
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: _starterPrompts.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 8),
+                  itemBuilder: (_, i) {
+                    final item = _starterPrompts[i];
+                    return GestureDetector(
+                      onTap: () => _handleStarterTap(item),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: AppTheme.surface,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: AppTheme.accent.withOpacity(0.35),
+                          ),
+                        ),
+                        child: Text(
+                          item.text,
+                          style: TextStyle(
+                            color: AppTheme.text,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
+            decoration: BoxDecoration(
+              color: AppTheme.surface,
+              borderRadius: BorderRadius.circular(26),
           border: Border.all(color: AppTheme.borderSubtle),
           boxShadow: [
             BoxShadow(
@@ -543,6 +707,8 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ],
         ),
+      ),
+        ],
       ),
     );
   }

@@ -1647,7 +1647,7 @@
 
       <!-- API QUOTA SUBMENU VIEW -->
       <section id="quotaView" class="table-card hidden">
-        <div class="activity-toolbar">
+        <div id="quotaToolbar" class="activity-toolbar">
           <div style="font-size:12.5px;color:var(--muted);font-weight:500;">
             Monitoring sisa kuota, kredit, dan rate-limit dari API key pada sheet <strong style="color:var(--text-strong);">8_API_Keys</strong>
           </div>
@@ -1992,6 +1992,14 @@
             </span>
             <span class="tab-badge">Live</span>
             <div class="ruler-ticks" aria-hidden="true"><span></span><span></span><span></span></div>
+          </button>
+          <button id="navFaqEditor" class="tab-btn ${activeTab === 'faq_editor' ? 'active' : ''}" onclick="showFaqEditor()" title="FAQ Quick Replies" style="padding-left:26px;">
+            <span class="tab-left">
+              <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+              <span>FAQ Quick Replies</span>
+            </span>
+            <span class="tab-badge">Mobile</span>
+            <div class="ruler-ticks" aria-hidden="true"><span></span><span></span><span></span></div>
           </button>`;
         }
         return mainBtn;
@@ -2042,6 +2050,7 @@
       document.getElementById('tableView').classList.add('hidden');
       document.getElementById('activityView').classList.add('hidden');
       document.getElementById('quotaView').classList.remove('hidden');
+      document.getElementById('quotaToolbar')?.classList.add('hidden');
       renderTabs();
       await loadChatLogsInView();
     }
@@ -2100,6 +2109,150 @@
       showToast('Semua log tersalin ke clipboard!');
     }
 
+    let faqItems = [];
+
+    async function showFaqEditor() {
+      toggleSidebar(false);
+      activeTab = 'faq_editor';
+      saveActiveTab(activeTab);
+      document.getElementById('activeTitle').textContent = 'FAQ Quick Replies';
+      document.getElementById('dashboardView').classList.add('hidden');
+      document.getElementById('tableView').classList.add('hidden');
+      document.getElementById('activityView').classList.add('hidden');
+      document.getElementById('quotaView').classList.remove('hidden');
+      document.getElementById('quotaToolbar')?.classList.add('hidden');
+      renderTabs();
+      const box = document.getElementById('quotaList');
+      box.innerHTML = '<div style="padding:28px;text-align:center;color:var(--muted);font-size:13px;">Memuat FAQ Quick Replies...</div>';
+      try {
+        const resp = await fetch('/api/faq?_cb=' + Date.now(), { cache: 'no-store' });
+        const data = await resp.json();
+        faqItems = Array.isArray(data.items) ? data.items : [];
+      } catch (_) {
+        faqItems = [];
+      }
+      renderFaqWorkspace();
+    }
+
+    function renderFaqWorkspace() {
+      const box = document.getElementById('quotaList');
+      const editorRows = faqItems.map((it, idx) => `
+        <div style="border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--surface);margin-bottom:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span style="font-size:11px;font-weight:700;color:var(--accent);background:rgba(124,58,237,0.1);padding:2px 8px;border-radius:999px;">FAQ #${idx + 1}</span>
+            <button class="btn" style="padding:4px 10px;font-size:12px;color:#dc2626;" onclick="deleteFaqItem(${idx})">Hapus</button>
+          </div>
+          <label style="display:block;font-size:11.5px;color:var(--muted);margin-bottom:4px;">Label Chip (Tampil di tombol)</label>
+          <input type="text" value="${escapeHtml(it.label)}" oninput="updateFaqField(${idx},'label',this.value)" placeholder="Contoh: Gejala biduran & cara redakan" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text-strong);font-size:13px;margin-bottom:8px;" />
+          <label style="display:block;font-size:11.5px;color:var(--muted);margin-bottom:4px;">Prompt yang Dikirim saat Diklik</label>
+          <textarea rows="2" oninput="updateFaqField(${idx},'prompt',this.value)" placeholder="Pertanyaan lengkap..." style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text-strong);font-size:12.5px;resize:vertical;margin-bottom:8px;">${escapeHtml(it.prompt)}</textarea>
+          <label style="display:block;font-size:11.5px;color:var(--muted);margin-bottom:4px;">Jawaban Instan Non-AI (Opsional — isi jika ingin jawab langsung tanpa pakai token AI)</label>
+          <textarea rows="2" oninput="updateFaqField(${idx},'answer',this.value)" placeholder="Kosongkan untuk tanya AI, atau isi jawaban instan di sini..." style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border);background:var(--bg);color:var(--text-strong);font-size:12.5px;resize:vertical;">${escapeHtml(it.answer || '')}</textarea>
+        </div>
+      `).join('');
+
+      box.style.overflow = 'visible';
+      box.style.maxHeight = 'none';
+      box.innerHTML = `
+        <style>
+          .faq-grid { display: grid; grid-template-columns: minmax(0, 1fr) 272px; gap: 20px; align-items: start; width: 100%; }
+          @media (max-width: 720px) { .faq-grid { grid-template-columns: 1fr; } .faq-phone-col { position: static !important; order: -1; } }
+        </style>
+        <div class="faq-grid">
+          <div style="min-width:0;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
+              <span style="font-size:12.5px;color:var(--muted);">Atur tombol FAQ yang muncul di bawah sapaan AI.</span>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                <button class="btn" onclick="addFaqItem()">+ Tambah FAQ</button>
+                <button class="btn primary" id="btnSaveFaq" onclick="saveFaqItems()">Simpan & Sync Live</button>
+              </div>
+            </div>
+            ${editorRows || '<div style="padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:12px;">Belum ada FAQ. Klik "+ Tambah FAQ" untuk mulai.</div>'}
+          </div>
+          <div class="faq-phone-col" style="position:sticky;top:16px;display:flex;flex-direction:column;align-items:center;">
+            <div style="font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:10px;text-align:center;">iPhone 17 Preview (402 × 874)</div>
+            <div style="width:262px;max-width:100%;aspect-ratio:402 / 874;border-radius:42px;border:8px solid #18181b;background:#f8f7fc;box-shadow:0 20px 45px rgba(15,23,42,0.16);overflow:hidden;display:flex;flex-direction:column;">
+              <div style="padding:10px 18px 6px;display:flex;justify-content:space-between;align-items:center;font-size:10px;font-weight:700;color:#111827;">
+                <span>09.41</span>
+                <div style="width:76px;height:20px;border-radius:999px;background:#18181b;"></div>
+                <span style="letter-spacing:1px;">5G 100%</span>
+              </div>
+              <div style="padding:8px 14px 10px;flex:1;display:flex;flex-direction:column;justify-content:space-between;overflow-y:auto;">
+                <div>
+                  <div style="font-weight:800;font-style:italic;font-size:15px;color:#111827;margin-bottom:10px;">Tanya <span style="color:#7c3aed;">AlergiQ</span></div>
+                  <div style="background:#ffffff;border:1px solid rgba(124,58,237,0.12);border-radius:16px;padding:12px;font-size:11.5px;color:#374151;line-height:1.5;box-shadow:0 4px 14px rgba(0,0,0,0.03);">
+                    Halo! Saya asisten medis edukatif <strong>AlergiQ</strong>.<br><br>
+                    Ada yang bisa saya bantu hari ini? Pilih topik cepat di bawah atau ketik keluhanmu:
+                  </div>
+                  <div id="faqMobileChips" style="display:flex;flex-direction:column;gap:6px;margin-top:10px;"></div>
+                </div>
+                <div>
+                  <div id="faqMobilePreviewTap" style="margin-top:12px;font-size:11px;color:#6b7280;background:#ffffff;border:1px solid #e5e7eb;border-radius:999px;padding:8px 12px;display:flex;justify-content:space-between;align-items:center;">
+                    <span>Tanya soal alergi...</span>
+                    <span style="width:22px;height:22px;border-radius:999px;background:#7c3aed;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-weight:700;">↑</span>
+                  </div>
+                  <div style="width:96px;height:4px;border-radius:999px;background:#18181b;opacity:0.25;margin:10px auto 0;"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+      renderFaqMobilePreview();
+    }
+
+    function renderFaqMobilePreview() {
+      const wrap = document.getElementById('faqMobileChips');
+      if (!wrap) return;
+      wrap.innerHTML = faqItems.filter(it => it.label.trim()).map((it, idx) => `
+        <button type="button" onclick="previewFaqTap(${idx})" style="text-align:left;background:#ffffff;border:1px solid rgba(124,58,237,0.28);color:#5b21b6;border-radius:12px;padding:6px 10px;font-size:11px;font-weight:600;cursor:pointer;box-shadow:0 2px 6px rgba(124,58,237,0.06);">
+          ✨ ${escapeHtml(it.label)}
+        </button>
+      `).join('') || '<span style="font-size:11px;color:#9ca3af;">Tambahkan FAQ di sebelah kiri...</span>';
+    }
+
+    function previewFaqTap(idx) {
+      const it = faqItems[idx];
+      const bar = document.getElementById('faqMobilePreviewTap');
+      if (it && bar) {
+        bar.querySelector('span').textContent = it.prompt.slice(0, 34) + (it.prompt.length > 34 ? '...' : '');
+      }
+    }
+
+    function updateFaqField(idx, key, val) {
+      if (!faqItems[idx]) return;
+      faqItems[idx][key] = val;
+      renderFaqMobilePreview();
+    }
+
+    function addFaqItem() {
+      faqItems.push({ id: 'F' + String(faqItems.length + 1).padStart(2, '0'), label: '', prompt: '', answer: '' });
+      renderFaqWorkspace();
+    }
+
+    function deleteFaqItem(idx) {
+      faqItems.splice(idx, 1);
+      renderFaqWorkspace();
+    }
+
+    async function saveFaqItems() {
+      const btn = document.getElementById('btnSaveFaq');
+      if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
+      try {
+        const resp = await fetch('/api/faq', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ items: faqItems }),
+        });
+        const data = await resp.json();
+        showToast(data.message || (data.ok ? 'FAQ tersimpan!' : 'Gagal menyimpan FAQ'));
+      } catch (err) {
+        showToast('Error: ' + (err.message || err));
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'Simpan & Sync Live'; }
+      }
+    }
+
     async function showApiQuota() {
       toggleSidebar(false);
       activeTab = 'api_quota';
@@ -2109,6 +2262,7 @@
       document.getElementById('tableView').classList.add('hidden');
       document.getElementById('activityView').classList.add('hidden');
       document.getElementById('quotaView').classList.remove('hidden');
+      document.getElementById('quotaToolbar')?.classList.remove('hidden');
       renderTabs();
       await fetchSheetData('8_API_Keys');
       renderQuotaList();
@@ -2332,9 +2486,26 @@
     function toggleGlobalAiChat() {
       globalAiEnabled = !globalAiEnabled;
       try { localStorage.setItem(GLOBAL_AI_KEY, globalAiEnabled ? '1' : '0'); } catch (_) {}
+      const rows = (allSheets['8_API_Keys']?.rows) || currentData?.rows || [];
+      if (rows.length) {
+        if (!globalAiEnabled) {
+          rows.forEach((r) => { r[6] = 'Disabled'; });
+        } else {
+          const target = rows.find((r) => String(r[5] || '').trim() !== '') || rows[0];
+          if (target) target[6] = 'Active';
+        }
+        if (allSheets['8_API_Keys']) allSheets['8_API_Keys'].rows = rows;
+        if (activeTab === '8_API_Keys' && currentData) currentData.rows = rows;
+        const ov = loadLocalOverrides();
+        ov['8_API_Keys'] = rows;
+        saveLocalOverrides(ov);
+        if (activeTab === '8_API_Keys') renderTable();
+        const headers = allSheets['8_API_Keys']?.headers || currentData?.headers;
+        syncWriteToGoogleSheets('8_API_Keys', headers, rows);
+      }
       renderGlobalAiToggle();
       logActivity('system', globalAiEnabled ? 'Master Switch Chat AI: Aktif' : 'Master Switch Chat AI: Nonaktif', 'Global API key usage untuk fitur chat');
-      showToast(globalAiEnabled ? 'Chat AI diaktifkan (menggunakan API Key Active)' : 'Chat AI dinonaktifkan (mode Offline KB)');
+      showToast(globalAiEnabled ? 'Chat AI diaktifkan (API Key Active tersinkron)' : 'Chat AI dinonaktifkan (semua API Key Disabled & tersinkron)');
     }
 
     function toggleApiKeyStatus(idx) {

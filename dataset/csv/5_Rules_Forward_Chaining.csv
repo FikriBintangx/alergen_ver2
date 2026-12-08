@@ -25,3 +25,22 @@ R23,D23,G24,"G07,G32","S37,S38,S39,S40,M07",0.88,Komedo + bintil jerawat mengara
 R24,D24,G21,G03,,0.9,Plak merah tebal bersisik keperakan di siku/lutut khas Psoriasis Vulgaris.
 R25,D25,G25,G34,"S37,S39",0.85,Bintil kecil saat kepanasan/berkeringat mengarah ke Biang Keringat (Miliaria).
 R26,D26,G26,G38,,0.95,Lenting berkelompok unilateral (satu sisi) + nyeri panas khas Herpes Zoster (perlu antivirus <72 jam).
+R27,D27,"G01,G05","G07,G33",,0.88,Ruam merah perih/panas terbakar mendadak di area kulit terbuka/lipatan khas Dermatitis Paederus (Tomcat).
+R28,D28,G02,"G15,G34",,0.84,Bintil/bentol merah gatal berkelompok di area kulit terbuka mengarah pada Alergi Gigitan Serangga (Papular Urticaria).
+R29,D29,"G06,G34","G05,G33",,0.86,Kemerahan lembap perih di area lipatan yang memburuk saat berkeringat khas Dermatitis Lipatan (Intertrigo).
+R30,D30,"G07,G32","G05,G10","S01,S36,S37",0.87,Bintil kemerahan di sekitar mulut/wajah setelah paparan skincare oklusif atau steroid topikal khas Dermatitis Perioral.
+R31,D31,"G03,G34",G25,,0.86,Bercak bersisik halus dengan gatal meningkat saat berkeringat di punggung/dada/leher mengarah ke Panu (Pityriasis Versicolor).
+R32,D32,"G04,G34","G03,G18",,0.88,Kelupasan/lenting gatal di sela jari atau telapak kaki yang memburuk saat lembap khas Kutu Air (Tinea Pedis).
+R33,D33,"G18,G34",G06,S36,0.9,Bercak melingkar tepi aktif sangat gatal saat berkeringat di lipatan paha khas Jamur Selangkangan (Tinea Cruris).
+R34,D34,G33,"G07,G38",,0.9,Luka basah berkerak kuning keemasan seperti madu di sekitar mulut/hidung atau tungkai khas Impetigo Contagiosa.
+R35,D35,"G24,G34","G25,G33","S37,S39",0.85,Bintil merah/pustul kecil di muara folikel rambut saat berkeringat atau gesekan mengarah ke Folikulitis.
+R36,D36,G38,"G05,G33",,0.94,"Area kulit merah meluas cepat, bengkak hangat nyeri disertai demam tinggi adalah tanda bahaya Selulitis (SEGERA DOKTER/IGD)."
+R37,D37,"G18,G22","G03,G34",,0.85,Bercak oval induk diikuti ruam bersisik halus di badan/punggung mengarah pada Pitiriasis Rosea.
+R38,D38,"G07,G15",G17,,0.84,Bercak putih susu berbatas tegas non-sisik pada wajah/tangan dengan latar autoimun mengarah ke Vitiligo.
+R39,D39,"G07,G17",G32,"S27,S28,S29",0.85,Bercak kecokelatan simetris di pipi/dahi yang menggelap saat terpapar sinar matahari khas Melasma.
+R40,D40,"G03,G25",G15,,0.84,Bintil kecil kasar seperti kulit ayam pada kulit kering lengan atas/paha khas Keratosis Pilaris.
+R41,D41,"G03,G22",G33,,0.85,Kemerahan kecokelatan bersisik kronis disertai bengkak di tungkai bawah/mata kaki mengarah ke Dermatitis Stasis.
+R42,D42,"G03,G27",G15,,0.87,Plak menebal sangat gatal akibat siklus garukan berulang kronis khas Liken Simpleks Kronikus.
+R43,D43,"G07,G05","G33,G38",,0.89,Lenting kecil berkelompok perih/panas di tepi bibir atau genital yang mudah pecah mengarah ke Herpes Simpleks (HSV).
+R44,D44,G25,"G07,G15",,0.84,Bintil bulat licin mengilap dengan cekungan kecil di tengah (umbilikasi) khas Moluskum Kontagiosum.
+R45,D45,"G13,G18","G38,G39","S35,S36",0.9,Lesi berbentuk target/papan panah simetris di tangan/kaki pasca infeksi HSV atau obat khas Eritema Multiforme.

@@ -58,8 +58,8 @@ async function getActiveConfigs() {
         const meta = await resp.json();
         if (meta && meta.content) {
           const data = JSON.parse(Buffer.from(meta.content, 'base64').toString('utf8'));
-          const parsed = parseActiveConfigs(data);
-          if (parsed.length || (data && Array.isArray(data.rows))) return parsed;
+          const hasAnyKey = (data?.rows || []).some((r) => String(r[5] || '').trim() !== '');
+          if (hasAnyKey) return parseActiveConfigs(data);
         }
       }
     } catch (_) {}
@@ -73,7 +73,7 @@ async function getActiveConfigs() {
     if (rawResp.ok) {
       const data = await rawResp.json();
       const parsed = parseActiveConfigs(data);
-      if (parsed.length || (data && Array.isArray(data.rows))) return parsed;
+      if (parsed.length) return parsed;
     }
   } catch (_) {}
 
@@ -82,15 +82,28 @@ async function getActiveConfigs() {
     if (fs.existsSync(localFile)) {
       const data = JSON.parse(fs.readFileSync(localFile, 'utf8'));
       const parsed = parseActiveConfigs(data);
-      if (parsed.length || (data && Array.isArray(data.rows))) return parsed;
+      if (parsed.length) return parsed;
     }
   } catch (_) {}
 
   if (process.env.ALERGIQ_API_KEYS_JSON) {
     try {
-      return parseActiveConfigs(JSON.parse(process.env.ALERGIQ_API_KEYS_JSON));
+      const parsed = parseActiveConfigs(JSON.parse(process.env.ALERGIQ_API_KEYS_JSON));
+      if (parsed.length) return parsed;
     } catch (_) {}
   }
+
+  try {
+    const sheetsResp = await fetch(
+      `https://alergiq-backoffice.vercel.app/api/sheets-live?_cb=${Date.now()}`,
+      { cache: 'no-store' }
+    );
+    if (sheetsResp.ok) {
+      const sheetsData = await sheetsResp.json();
+      const parsed = parseActiveConfigs(sheetsData?.sheets?.['8_API_Keys']);
+      if (parsed.length) return parsed;
+    }
+  } catch (_) {}
 
   return [];
 }
@@ -174,7 +187,10 @@ module.exports = async function handler(req, res) {
 
   const startedAt = Date.now();
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
-  const systemPrompt = String(body.system || '').trim();
+  const SCOPE_GUARD =
+    'BATASAN MUTLAK: Kamu HANYA boleh menjawab pertanyaan seputar alergi, kesehatan kulit, makanan pemicu alergi, bahan skincare (INCI), dan edukasi medis terkait. Jika pertanyaan di luar topik tersebut (seperti koding, matematika, politik, hiburan, sejarah, atau topik umum lainnya), WAJIB jawab PERSIS hanya dengan kalimat: "Maaf itu bukan ranah saya" tanpa tambahan kata atau simbol apa pun.';
+  const rawSystem = String(body.system || '').trim();
+  const systemPrompt = rawSystem ? `${rawSystem}\n\n${SCOPE_GUARD}` : SCOPE_GUARD;
   const userPrompt = String(body.prompt || '').trim();
   if (!userPrompt) return res.status(400).json({ ok: false, message: 'prompt wajib diisi' });
 
@@ -197,35 +213,39 @@ module.exports = async function handler(req, res) {
     try {
       const base = cfg.baseUrl || DEFAULTS[cfg.provider] || '';
       if (cfg.provider === 'gemini') {
-        const resp = await fetch(
-          `${base}/models/${encodeURIComponent(cfg.model)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              ...(systemPrompt ? { systemInstruction: { parts: [{ text: systemPrompt }] } } : {}),
-              contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-              generationConfig: { thinkingConfig: { thinkingBudget: 0 }, maxOutputTokens: 512 },
-            }),
+        const modelsToTry = [cfg.model];
+        if (cfg.model !== 'gemini-3.5-flash-lite') modelsToTry.push('gemini-3.5-flash-lite');
+        for (const m of modelsToTry) {
+          const resp = await fetch(
+            `${base}/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                ...(systemPrompt ? { systemInstruction: { parts: [{ text: systemPrompt }] } } : {}),
+                contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+                generationConfig: { maxOutputTokens: 512 },
+              }),
+            }
+          );
+          if (!resp.ok) {
+            errors.push(`${cfg.provider}/${m}: HTTP ${resp.status}`);
+            continue;
           }
-        );
-        if (!resp.ok) {
-          errors.push(`${cfg.provider}/${cfg.model}: HTTP ${resp.status}`);
-          continue;
-        }
-        const data = await resp.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        if (text.trim()) {
-          await appendChatLog({
-            ts: new Date().toISOString(),
-            status: 'OK',
-            provider: cfg.provider,
-            model: cfg.model,
-            latencyMs: Date.now() - startedAt,
-            prompt: userPrompt.slice(0, 200),
-            reply: text.trim().slice(0, 200),
-          });
-          return res.status(200).json({ ok: true, answer: text.trim(), provider: cfg.provider, model: cfg.model });
+          const data = await resp.json();
+          const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+          if (text.trim()) {
+            await appendChatLog({
+              ts: new Date().toISOString(),
+              status: 'OK',
+              provider: cfg.provider,
+              model: m,
+              latencyMs: Date.now() - startedAt,
+              prompt: userPrompt.slice(0, 200),
+              reply: text.trim().slice(0, 200),
+            });
+            return res.status(200).json({ ok: true, answer: text.trim(), provider: cfg.provider, model: m });
+          }
         }
       } else if (cfg.provider === 'anthropic') {
         const resp = await fetch(`${base}/messages`, {

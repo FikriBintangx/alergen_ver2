@@ -223,135 +223,141 @@ class _MainNavState extends State<MainNav> {
           );
         }),
       ),
-      bottomNavigationBar: SafeArea(
-        top: false,
-        child: Padding(
-          padding: const EdgeInsets.only(bottom: 10),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(999),
-                    child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-                      child: Container(
-                        height: 58,
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        decoration: BoxDecoration(
-                          color: (AppTheme.isDark
-                                  ? Colors.black.withOpacity(0.24)
-                                  : Colors.white.withOpacity(0.20)),
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: AppTheme.isDark
-                                ? Colors.white.withOpacity(0.18)
-                                : Colors.white.withOpacity(0.55),
-                            width: 1,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withOpacity(0.08),
-                              blurRadius: 24,
-                              offset: const Offset(0, 10),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: List.generate(navItems.length, (i) {
-                        final item = navItems[i];
-                        final selected = _idx == i;
-                        return Semantics(
-                          button: true,
-                          selected: selected,
-                          label: item.label,
-                          child: GestureDetector(
-                            behavior: HitTestBehavior.opaque,
-                            onTap: () => _selectTab(i),
-                            child: Padding(
-                              padding:
-                                  const EdgeInsets.symmetric(horizontal: 6),
-                              child: AnimatedContainer(
-                                duration: const Duration(milliseconds: 220),
-                                curve: Curves.easeOutCubic,
-                                width: 44,
-                                height: 44,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: selected
-                                      ? AppTheme.accent.withOpacity(0.14)
-                                      : Colors.transparent,
-                                ),
-                                child: _AnimatedNavIcon(
-                                  icon: item.icon,
-                                  selectedIcon: item.selectedIcon,
-                                  selected: selected,
-                                  tapTick: _tapTicks[i],
-                                ),
-                              ),
-                            ),
-                          ),
-                        );
-                      }),
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              AppTheme.bg.withOpacity(0.0),
+              AppTheme.bg.withOpacity(0.75),
+              AppTheme.bg.withOpacity(0.96),
+            ],
+            stops: const [0.0, 0.55, 1.0],
+          ),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 12, bottom: 10),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 180),
+                  child: Text(
+                    navItems[_idx].label,
+                    key: ValueKey(_idx),
+                    style: TextStyle(
+                      color: AppTheme.text,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.2,
                     ),
                   ),
                 ),
-              ),
-                  const SizedBox(width: 10),
-                  Semantics(
-                    button: true,
-                    label: AppTheme.isDark ? 'Mode Terang' : 'Mode Gelap',
-                    child: GestureDetector(
-                      onTap: _toggleTheme,
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
-                        width: 58,
-                        height: 58,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: AppTheme.surface.withOpacity(0.97),
-                          border: Border.all(
-                            color: AppTheme.borderSubtle,
-                            width: 1,
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color: AppTheme.floatingShadow,
-                              blurRadius: 24,
-                              offset: const Offset(0, 10),
+                const SizedBox(height: 6),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(999),
+                      child: BackdropFilter(
+                        filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                        child: Container(
+                          height: 58,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.transparent,
+                            borderRadius: BorderRadius.circular(999),
+                            border: Border.all(
+                              color: AppTheme.isDark
+                                  ? Colors.white.withOpacity(0.14)
+                                  : Colors.black.withOpacity(0.08),
+                              width: 1,
                             ),
-                          ],
-                        ),
-                        child: _AnimatedThemeToggle(
-                          isDark: AppTheme.isDark,
-                          tapTick: _themeTapTick,
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: List.generate(navItems.length, (i) {
+                              final item = navItems[i];
+                              final selected = _idx == i;
+                              return Semantics(
+                                button: true,
+                                selected: selected,
+                                label: item.label,
+                                child: GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () => _selectTab(i),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 6),
+                                    child: AnimatedContainer(
+                                      duration:
+                                          const Duration(milliseconds: 220),
+                                      curve: Curves.easeOutCubic,
+                                      width: 44,
+                                      height: 44,
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: selected
+                                            ? AppTheme.accent.withOpacity(0.14)
+                                            : Colors.transparent,
+                                      ),
+                                      child: _AnimatedNavIcon(
+                                        icon: item.icon,
+                                        selectedIcon: item.selectedIcon,
+                                        selected: selected,
+                                        tapTick: _tapTicks[i],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
                         ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 180),
-                child: Text(
-                  navItems[_idx].label,
-                  key: ValueKey(_idx),
-                  style: TextStyle(
-                    color: AppTheme.text,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.2,
-                  ),
+                    const SizedBox(width: 10),
+                    Semantics(
+                      button: true,
+                      label: AppTheme.isDark ? 'Mode Terang' : 'Mode Gelap',
+                      child: GestureDetector(
+                        onTap: _toggleTheme,
+                        child: ClipOval(
+                          child: BackdropFilter(
+                            filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              curve: Curves.easeOutCubic,
+                              width: 58,
+                              height: 58,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Colors.transparent,
+                                border: Border.all(
+                                  color: AppTheme.isDark
+                                      ? Colors.white.withOpacity(0.14)
+                                      : Colors.black.withOpacity(0.08),
+                                  width: 1,
+                                ),
+                              ),
+                              child: _AnimatedThemeToggle(
+                                isDark: AppTheme.isDark,
+                                tapTick: _themeTapTick,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -500,6 +506,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final hasProfile = _savedProfile != null && !_editingProfile;
     return Scaffold(
       body: SafeArea(
+        bottom: false,
         child: Stack(children: [
           Positioned(top: -40, right: -40, child: _decoCircle(140)),
           Positioned(bottom: -30, left: -50, child: _decoCircle(120)),
@@ -804,6 +811,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     label: const Text('Langsung Mulai Tanpa Isi Data'),
                   ),
                 ],
+                const SizedBox(height: 140),
               ],
             ),
           ),
@@ -907,6 +915,7 @@ class _SymptomScreenState extends State<SymptomScreen> {
     return Scaffold(
       appBar: AppBar(title: const AnimatedItalicHeader(title: 'Pilih Gejala')),
       body: SafeArea(
+        bottom: false,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -1169,6 +1178,7 @@ class _PhotoScreenState extends State<PhotoScreen> {
         ],
       ),
       body: SafeArea(
+        bottom: false,
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.all(24),
@@ -1570,6 +1580,7 @@ class _QuestionnaireScreenState extends State<QuestionnaireScreen> {
     return Scaffold(
       appBar: AppBar(title: const AnimatedItalicHeader(title: 'Kuesioner Singkat')),
       body: SafeArea(
+        bottom: false,
         child: SingleChildScrollView(
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: const EdgeInsets.all(24),
@@ -1946,6 +1957,7 @@ class _ResultScreenState extends State<ResultScreen> {
     return Scaffold(
       appBar: AppBar(title: const AnimatedItalicHeader(title: 'Hasil Identifikasi')),
       body: SafeArea(
+        bottom: false,
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
           child: Column(

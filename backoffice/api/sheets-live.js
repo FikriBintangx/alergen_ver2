@@ -71,12 +71,6 @@ function parseCsvRows(text) {
 }
 
 async function fetchLiveApiKeysFromRepo() {
-  if (process.env.ALERGIQ_API_KEYS_JSON) {
-    try {
-      const envData = JSON.parse(process.env.ALERGIQ_API_KEYS_JSON);
-      if (envData && Array.isArray(envData.headers) && Array.isArray(envData.rows)) return envData;
-    } catch (_) {}
-  }
   const ghToken = String(process.env.GITHUB_TOKEN || '').trim();
   if (ghToken) {
     const apiUrl = 'https://api.github.com/repos/FikriBintangx/alergen_ver2/contents/backoffice/public/api_keys.json';
@@ -98,9 +92,16 @@ async function fetchLiveApiKeysFromRepo() {
   }
   const url = `https://raw.githubusercontent.com/FikriBintangx/alergen_ver2/main/backoffice/public/api_keys.json?_cb=${Date.now()}`;
   const resp = await fetch(url, { cache: 'no-store' });
-  if (!resp.ok) return null;
-  const data = await resp.json();
-  if (data && Array.isArray(data.headers) && Array.isArray(data.rows)) return data;
+  if (resp.ok) {
+    const data = await resp.json();
+    if (data && Array.isArray(data.headers) && Array.isArray(data.rows)) return data;
+  }
+  if (process.env.ALERGIQ_API_KEYS_JSON) {
+    try {
+      const envData = JSON.parse(process.env.ALERGIQ_API_KEYS_JSON);
+      if (envData && Array.isArray(envData.headers) && Array.isArray(envData.rows)) return envData;
+    } catch (_) {}
+  }
   return null;
 }
 
@@ -127,12 +128,12 @@ module.exports = async function handler(req, res) {
         try {
           const data = await fetchLiveTab(t.id);
           if (t.id === '8_API_Keys') {
-            const hasSheetsKeys = data.headers && data.headers.includes('api_key') && (data.rows || []).some(r => String(r[5] || '').trim() !== '');
-            if (hasSheetsKeys) return [t.id, data];
             const repoKeys = await fetchLiveApiKeysFromRepo();
             if (repoKeys && (repoKeys.rows || []).some(r => String(r[5] || '').trim() !== '')) {
               return [t.id, repoKeys];
             }
+            const hasSheetsKeys = data.headers && data.headers.includes('api_key') && (data.rows || []).some(r => String(r[5] || '').trim() !== '');
+            if (hasSheetsKeys) return [t.id, data];
             if (data.headers && data.headers.includes('api_key')) return [t.id, data];
             return [t.id, repoKeys || API_KEYS_FALLBACK];
           }
