@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-08T02:15:59.885Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.5-flash-lite",
+    "latencyMs": 7085,
+    "prompt": "halo",
+    "reply": "Halo! Saya AlergiQ, asisten medis edukatif untuk alergi kulit, makanan, dan bahan skincare. Ada yang bisa saya bantu terkait kesehatan kulit atau alergi hari ini?"
+  },
+  {
     "ts": "2026-12-07T18:32:24.413Z",
     "status": "OK",
     "provider": "gemini",
