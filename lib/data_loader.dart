@@ -14,7 +14,10 @@ Map<String, dynamic> _decodeJsonMap(String raw) =>
 ///    + overlay snapshot remote terakhir dari SQLite kv_cache jika ada
 /// 2. Jika SHEET_API_URL di-set saat build, refresh diam-diam di background & simpan ke SQLite
 class AllergenData {
-  static const String _sheetApiUrl = String.fromEnvironment('SHEET_API_URL');
+  static const String _sheetApiUrl = String.fromEnvironment(
+    'SHEET_API_URL',
+    defaultValue: 'https://alergiq-backoffice.vercel.app/api/dataset',
+  );
   static const String _remoteCacheKey = 'kb_remote_json';
   static const List<String> _remoteKeys = [
     'skin_conditions',
