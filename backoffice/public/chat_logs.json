@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-08T02:41:17.128Z",
+    "status": "FAIL",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 425,
+    "prompt": "Apa perbedaan antara eksim (dermatitis atopik) dan dermatitis kontak alergi?",
+    "error": "gemini/gemini-3.8-flash: HTTP 429 | gemini/gemini-3.5-flash-lite: HTTP 503"
+  },
+  {
     "ts": "2026-12-08T02:41:13.089Z",
     "status": "OK",
     "provider": "gemini",
