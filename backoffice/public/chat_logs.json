@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-08T02:30:19.528Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.5-flash-lite",
+    "latencyMs": 3041,
+    "prompt": "Apa saja gejala biduran (urtikaria) dan bagaimana cara meredakannya di rumah?",
+    "reply": "Halo, saya asisten medis AlergiQ. Berikut adalah informasi mengenai gejala dan penanganan biduran di rumah.\n\nGejala Biduran (Urtikaria Akut):\n• Muncul bentol kemerahan atau lebih pucat yang menonjol d"
+  },
+  {
     "ts": "2026-12-08T02:23:42.177Z",
     "status": "OK",
     "provider": "gemini",
