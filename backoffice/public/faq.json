@@ -2,21 +2,25 @@
   {
     "id": "F01",
     "label": "Gejala biduran & cara redakan",
-    "prompt": "Apa saja gejala biduran (urtikaria) dan bagaimana cara meredakannya di rumah?"
+    "prompt": "Apa saja gejala biduran (urtikaria) dan bagaimana cara meredakannya di rumah?",
+    "answer": ""
   },
   {
     "id": "F02",
     "label": "Bahan skincare pemicu iritasi",
-    "prompt": "Bahan skincare (INCI) apa saja yang paling sering memicu alergi atau iritasi pada kulit sensitif?"
+    "prompt": "Bahan skincare (INCI) apa saja yang paling sering memicu alergi atau iritasi pada kulit sensitif?",
+    "answer": ""
   },
   {
     "id": "F03",
     "label": "Beda eksim vs dermatitis kontak",
-    "prompt": "Apa perbedaan antara eksim (dermatitis atopik) dan dermatitis kontak alergi?"
+    "prompt": "Apa perbedaan antara eksim (dermatitis atopik) dan dermatitis kontak alergi?",
+    "answer": ""
   },
   {
     "id": "F04",
-    "label": "adad",
-    "prompt": "dadada"
+    "label": "akwoakwoa",
+    "prompt": "owkaowa",
+    "answer": ""
   }
 ]
