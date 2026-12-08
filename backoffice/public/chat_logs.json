@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-08T02:41:13.089Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.5-flash-lite",
+    "latencyMs": 1599,
+    "prompt": "Bahan skincare (INCI) apa saja yang paling sering memicu alergi atau iritasi pada kulit sensitif?",
+    "reply": "Halo, saya asisten medis edukatif AlergiQ. Berikut adalah bahan skincare (INCI) yang paling sering memicu alergi atau iritasi pada kulit sensitif:\n\n• Pewangi (Fragrance) dan Essential Oil: Sering memi"
+  },
+  {
     "ts": "2026-12-08T02:41:04.047Z",
     "status": "FAIL",
     "provider": "gemini",
