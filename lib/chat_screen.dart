@@ -1076,7 +1076,7 @@ class _ChatScreenState extends State<ChatScreen>
                                   child: Text(
                                     m.engine == 'ai'
                                         ? 'Dijawab oleh AI Online'
-                                        : 'Sumber: Dataset Lokal AlergiQ',
+                                        : 'Dijawab berdasarkan jurnal dan sumber di bawah ini',
                                     style: TextStyle(
                                       color: m.engine == 'ai'
                                           ? AppTheme.accent

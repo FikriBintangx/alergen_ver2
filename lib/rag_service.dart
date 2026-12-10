@@ -79,11 +79,12 @@ class RagService {
                 if (c['id'] != null) 'id': c['id'].toString(),
               };
             }).toList();
+            final apiEngine = (data['engine'] ?? 'dataset').toString();
             return RagAnswer(
               answer: cleaned,
               sources: sources,
               offline: false,
-              engine: 'ai',
+              engine: apiEngine == 'ai' ? 'ai' : 'dataset',
             );
           }
         }
