@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T04:00:32.571Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 16871,
+    "prompt": "Kulit saya gatal, bentol merah menyebar setelah makan udang. Ini kenapa ya?",
+    "reply": "Halo! Keluhan bentol merah menyebar dan gatal setelah mengonsumsi udang kemungkinan besar merupakan"
+  },
+  {
     "ts": "2026-12-10T04:00:02.944Z",
     "status": "OK",
     "provider": "gemini",
