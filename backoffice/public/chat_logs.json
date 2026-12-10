@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T05:01:46.162Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 55760,
+    "prompt": "kulit gatal setelah makan udang",
+    "reply": "Itu merupakan gejala **alergi makanan laut (udang)**. \n\n**Langkah penanganan:**\n1. Hentikan konsumsi udang dan perbanyak minum air putih.\n2. Minum obat antihistamin (seperti cetirizine atau loratadine"
+  },
+  {
     "ts": "2026-12-10T05:00:48.524Z",
     "status": "FAIL",
     "provider": "gemini",
