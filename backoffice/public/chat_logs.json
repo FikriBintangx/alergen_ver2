@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T04:34:10.266Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 5693,
+    "prompt": "Riwayat percakapan terakhir:\nPengguna: halo\nAlergiQ: Halo! Saya AlergiQ, asisten edukasi alergi kulit, makanan pemicu, dan bahan skincare. Ada keluhan atau pertanyaan yang ingin dibahas hari ini?\nPeng",
+    "reply": "Halo, saya bantu cari tahu penyebabnya ya. \n\nBisa tolong ceritakan beberapa hal ini:\n• Gatal-gatalnya muncul di bagian tubuh mana saja dan seperti apa bentuknya (misalnya bentol merah seperti biduran,"
+  },
+  {
     "ts": "2026-12-10T04:30:06.036Z",
     "status": "OK",
     "provider": "gemini",
