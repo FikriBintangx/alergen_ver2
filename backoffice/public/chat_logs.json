@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T04:44:24.246Z",
+    "status": "FAIL",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 765,
+    "prompt": "Kulit saya gatal, bentol merah menyebar setelah makan udang. Ini kenapa ya?",
+    "error": "gemini/gemini-3.8-flash: HTTP 503 | gemini/gemini-3.5-flash-lite: HTTP 400"
+  },
+  {
     "ts": "2026-12-10T04:41:13.369Z",
     "status": "OK",
     "provider": "gemini",
