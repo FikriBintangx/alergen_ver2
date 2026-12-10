@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T06:43:40.705Z",
+    "status": "FAIL",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 441,
+    "prompt": "Bahan skincare (INCI) apa saja yang paling sering memicu alergi atau iritasi pada kulit sensitif?",
+    "error": "gemini/gemini-3.8-flash: HTTP 429 | gemini/gemini-omni-1.2-flash: HTTP 429 | gemini/gemini-omni-1.1-flash: HTTP 429 | gemini/gemini-flash-latest: HTTP 429"
+  },
+  {
     "ts": "2026-12-10T06:41:03.658Z",
     "status": "FAIL",
     "provider": "gemini,gemini",
