@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T04:25:50.168Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 32661,
+    "prompt": "Apa saja 14 alergen makanan wajib menurut BPOM?",
+    "reply": "Halo! Berdasarkan regulasi BPOM mengenai pencantuman informasi alergen pada label pangan olahan"
+  },
+  {
     "ts": "2026-12-10T04:23:35.679Z",
     "status": "OK",
     "provider": "gemini",
