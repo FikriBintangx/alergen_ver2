@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T09:59:54.181Z",
+    "status": "FAIL",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 3770,
+    "prompt": "Riwayat percakapan terakhir:\nPengguna: Hi\nAlergiQ: Hi! Ada yang ingin ditanyakan tentang alergi kulit, makanan, atau kandungan skincare hari ini?\nPengguna: Saya dulu pernah mengalami banyak jendolan 2",
+    "error": "gemini/gemini-3.8-flash: HTTP 503 | gemini/gemini-omni-1.2-flash: HTTP 429 | gemini/gemini-omni-1.1-flash: HTTP 429 | gemini/gemini-flash-latest: HTTP 503"
+  },
+  {
     "ts": "2026-12-10T09:58:57.047Z",
     "status": "FAIL",
     "provider": "gemini",
