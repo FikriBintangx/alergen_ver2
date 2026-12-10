@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T04:52:20.140Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 21057,
+    "prompt": "Apa saja 14 alergen makanan wajib menurut BPOM?",
+    "reply": "Halo! Berdasarkan regulasi BPOM mengenai pencantuman informasi alergen pada label pangan, berikut adalah 14 bahan yang wajib dicantumkan jika terkandung dalam produk makanan atau minuman:\n\n• Serealia "
+  },
+  {
     "ts": "2026-12-10T04:44:24.246Z",
     "status": "FAIL",
     "provider": "gemini",
