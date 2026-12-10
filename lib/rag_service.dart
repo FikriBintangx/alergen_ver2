@@ -63,7 +63,7 @@ class RagService {
                 'system': systemPrompt,
                 'prompt': userPrompt,
               }))
-          .timeout(const Duration(seconds: 20));
+          .timeout(const Duration(seconds: 60));
       if (proxyResp.statusCode == 200) {
         final data = jsonDecode(utf8.decode(proxyResp.bodyBytes));
         if (data['ok'] == true &&

@@ -192,7 +192,9 @@ module.exports = async function handler(req, res) {
   const rawSystem = String(body.system || '').trim();
   const systemPrompt = rawSystem ? `${rawSystem}\n\n${SCOPE_GUARD}` : SCOPE_GUARD;
   const userPrompt = String(body.prompt || '').trim();
-  if (!userPrompt) return res.status(400).json({ ok: false, message: 'prompt wajib diisi' });
+  const imageBase64 = String(body.imageBase64 || '').trim();
+  const imageMimeType = String(body.imageMimeType || 'image/jpeg').trim();
+  if (!userPrompt && !imageBase64) return res.status(400).json({ ok: false, message: 'prompt atau gambar wajib diisi' });
 
   const configs = await getActiveConfigs();
   if (!configs.length) {
@@ -216,6 +218,11 @@ module.exports = async function handler(req, res) {
         const modelsToTry = [cfg.model];
         if (cfg.model !== 'gemini-3.5-flash-lite') modelsToTry.push('gemini-3.5-flash-lite');
         for (const m of modelsToTry) {
+          const userParts = [];
+          if (imageBase64) {
+            userParts.push({ inlineData: { mimeType: imageMimeType, data: imageBase64 } });
+          }
+          userParts.push({ text: userPrompt || 'Analisis foto kulit/produk ini terkait alergi atau skincare INCI.' });
           const resp = await fetch(
             `${base}/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`,
             {
@@ -223,8 +230,11 @@ module.exports = async function handler(req, res) {
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
                 ...(systemPrompt ? { systemInstruction: { parts: [{ text: systemPrompt }] } } : {}),
-                contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-                generationConfig: { maxOutputTokens: 512 },
+                contents: [{ role: 'user', parts: userParts }],
+                generationConfig: {
+                  maxOutputTokens: 1500,
+                  thinkingConfig: { thinkingBudget: 0 },
+                },
               }),
             }
           );
@@ -257,7 +267,7 @@ module.exports = async function handler(req, res) {
           },
           body: JSON.stringify({
             model: cfg.model,
-            max_tokens: 512,
+            max_tokens: 1500,
             ...(systemPrompt ? { system: systemPrompt } : {}),
             messages: [{ role: 'user', content: userPrompt }],
           }),
