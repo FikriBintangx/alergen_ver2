@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'dart:ui' show ImageFilter;
+import 'dart:ui' show FontFeature, ImageFilter;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'rag_service.dart';
@@ -14,6 +14,7 @@ import 'cat_mascot.dart';
 import 'chat_screen.dart';
 import 'history_screen.dart';
 import 'local_db.dart';
+import 'native_ui.dart';
 import 'scan_label_screen.dart';
 import 'skin_vision_service.dart';
 import 'backoffice_ai.dart';
@@ -61,7 +62,7 @@ Future<void> showAlergiQPopup(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CatMascot(size: 56),
+            const RepaintBoundary(child: CatMascot(size: 56)),
             const SizedBox(height: 14),
             Text(
               title,
@@ -114,25 +115,44 @@ class _BouncingScrollBehavior extends NativeScrollBehavior {
 class AlergiQApp extends StatelessWidget {
   const AlergiQApp({super.key});
 
+  static const PageTransitionsTheme _cupertinoTransitions =
+      PageTransitionsTheme(
+    builders: {
+      TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+      TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+    },
+  );
+
+  static ThemeData _buildObsidianDarkTheme(ThemeData base) {
+    const obsidianBg = Color(0xFF09090D);
+    const obsidianSurface = Color(0xFF111118);
+    return base.copyWith(
+      scaffoldBackgroundColor: obsidianBg,
+      colorScheme: base.colorScheme.copyWith(
+        surface: obsidianSurface,
+      ),
+      appBarTheme: base.appBarTheme.copyWith(
+        backgroundColor: obsidianBg,
+      ),
+      pageTransitionsTheme: _cupertinoTransitions,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: AppTheme.isDarkNotifier,
       builder: (_, isDark, __) {
         _applySystemBars(isDark);
-        final baseTheme = isDark ? AppTheme.dark : AppTheme.light;
         return MaterialApp(
           title: 'AlergiQ',
           scrollBehavior: const _BouncingScrollBehavior(),
-          theme: baseTheme.copyWith(
-            pageTransitionsTheme: const PageTransitionsTheme(
-              builders: {
-                TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-                TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-                TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
-              },
-            ),
+          theme: AppTheme.light.copyWith(
+            pageTransitionsTheme: _cupertinoTransitions,
           ),
+          darkTheme: _buildObsidianDarkTheme(AppTheme.dark),
+          themeMode: isDark ? ThemeMode.dark : ThemeMode.light,
           home: const MainNav(),
           routes: {'/login': (_) => const LoginScreen()},
           debugShowCheckedModeBanner: false,
@@ -182,7 +202,7 @@ class _MainNavState extends State<MainNav> {
   }
 
   void _selectTab(int i) {
-    HapticFeedback.selectionClick();
+    AppHaptics.selection();
     setState(() {
       _idx = i;
       _tapTicks[i]++;
@@ -196,7 +216,7 @@ class _MainNavState extends State<MainNav> {
   }
 
   void _toggleTheme() {
-    HapticFeedback.mediumImpact();
+    AppHaptics.medium();
     AppTheme.toggle();
     LocalDb.setMeta('theme_mode', AppTheme.isDark ? 'dark' : 'light');
     setState(() => _themeTapTick++);
@@ -247,57 +267,59 @@ class _MainNavState extends State<MainNav> {
           );
         }),
       ),
-      bottomNavigationBar: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              AppTheme.bg.withOpacity(0.0),
-              AppTheme.bg.withOpacity(0.75),
-              AppTheme.bg.withOpacity(0.96),
-            ],
-            stops: const [0.0, 0.55, 1.0],
-          ),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Padding(
-            padding: const EdgeInsets.only(top: 12, bottom: 10),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 180),
-                  child: Text(
-                    navItems[_idx].label,
-                    key: ValueKey(_idx),
-                    style: TextStyle(
-                      color: AppTheme.text,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
+      bottomNavigationBar: ClipRect(
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppTheme.isDark
+                  ? const Color(0xCC09090D)
+                  : AppTheme.surface.withValues(alpha: 0.84),
+              border: Border(
+                top: BorderSide(
+                  color: AppTheme.isDark
+                      ? Colors.white.withValues(alpha: 0.12)
+                      : Colors.black.withValues(alpha: 0.08),
+                  width: 1,
                 ),
-                const SizedBox(height: 6),
-                Row(
+              ),
+            ),
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 10, bottom: 10),
+                child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: BackdropFilter(
-                        filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
-                        child: Container(
-                          height: 58,
-                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                    AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 180),
+                      child: Text(
+                        navItems[_idx].label,
+                        key: ValueKey(_idx),
+                        style: TextStyle(
+                          color: AppTheme.text,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0.2,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          height: 54,
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
                           decoration: BoxDecoration(
-                            color: Colors.transparent,
+                            color: AppTheme.isDark
+                                ? Colors.white.withValues(alpha: 0.05)
+                                : Colors.black.withValues(alpha: 0.03),
                             borderRadius: BorderRadius.circular(999),
                             border: Border.all(
                               color: AppTheme.isDark
-                                  ? Colors.white.withOpacity(0.14)
-                                  : Colors.black.withOpacity(0.08),
+                                  ? Colors.white.withValues(alpha: 0.12)
+                                  : Colors.black.withValues(alpha: 0.08),
                               width: 1,
                             ),
                           ),
@@ -315,7 +337,7 @@ class _MainNavState extends State<MainNav> {
                                   onTap: () => _selectTab(i),
                                   child: Padding(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 6),
+                                        horizontal: 5),
                                     child: AnimatedContainer(
                                       duration:
                                           const Duration(milliseconds: 220),
@@ -326,7 +348,8 @@ class _MainNavState extends State<MainNav> {
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
                                         color: selected
-                                            ? AppTheme.accent.withOpacity(0.14)
+                                            ? AppTheme.accent
+                                                .withValues(alpha: 0.14)
                                             : Colors.transparent,
                                       ),
                                       child: _AnimatedNavIcon(
@@ -342,30 +365,28 @@ class _MainNavState extends State<MainNav> {
                             }),
                           ),
                         ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Semantics(
-                      button: true,
-                      label: AppTheme.isDark ? 'Mode Terang' : 'Mode Gelap',
-                      child: GestureDetector(
-                        onTap: _toggleTheme,
-                        child: ClipOval(
-                          child: BackdropFilter(
-                            filter: ImageFilter.blur(sigmaX: 28, sigmaY: 28),
+                        const SizedBox(width: 10),
+                        Semantics(
+                          button: true,
+                          label:
+                              AppTheme.isDark ? 'Mode Terang' : 'Mode Gelap',
+                          child: GestureDetector(
+                            onTap: _toggleTheme,
                             child: AnimatedContainer(
                               duration: const Duration(milliseconds: 220),
                               curve: Curves.easeOutCubic,
-                              width: 58,
-                              height: 58,
+                              width: 54,
+                              height: 54,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: Colors.transparent,
+                                color: AppTheme.isDark
+                                    ? Colors.white.withValues(alpha: 0.05)
+                                    : Colors.black.withValues(alpha: 0.03),
                                 border: Border.all(
                                   color: AppTheme.isDark
-                                      ? Colors.white.withOpacity(0.14)
-                                      : Colors.black.withOpacity(0.08),
+                                      ? Colors.white.withValues(alpha: 0.12)
+                                      : Colors.black.withValues(alpha: 0.08),
                                   width: 1,
                                 ),
                               ),
@@ -376,11 +397,11 @@ class _MainNavState extends State<MainNav> {
                             ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
         ),
@@ -542,7 +563,7 @@ class _LoginScreenState extends State<LoginScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: 8),
-                const Center(child: CatMascot(size: 132)),
+                const Center(child: RepaintBoundary(child: CatMascot(size: 132))),
                 const SizedBox(height: 8),
                 Center(
                   child: TweenAnimationBuilder<double>(
@@ -995,7 +1016,7 @@ class _SymptomScreenState extends State<SymptomScreen> {
             ),
             Expanded(
               child: _loading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const Center(child: IosActivitySpinner(size: 24))
                   : _filtered.isEmpty
                       ? Center(
                           child: Padding(
@@ -1306,10 +1327,7 @@ class _PhotoScreenState extends State<PhotoScreen> {
               if (_analyzingPhoto) ...[
                 const SizedBox(height: 12),
                 Row(children: [
-                  SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2)),
+                  const IosActivitySpinner(size: 16),
                   SizedBox(width: 10),
                   Text('Menganalisis ciri visual foto...',
                       style: TextStyle(color: AppTheme.muted, fontSize: 12.5)),
@@ -1820,11 +1838,7 @@ class _QuestionnaireScreenState extends State<QuestionnaireScreen> {
                     ? const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          SizedBox(
-                              height: 18,
-                              width: 18,
-                              child:
-                                  CircularProgressIndicator(strokeWidth: 2)),
+                          IosActivitySpinner(size: 18, color: Colors.white),
                           SizedBox(width: 10),
                           Text('Menganalisis gejala...'),
                         ],
@@ -1923,6 +1937,7 @@ class _ResultScreenState extends State<ResultScreen> {
                       color: pColor,
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ),
@@ -2167,6 +2182,9 @@ class _ResultScreenState extends State<ResultScreen> {
                                           fontSize: 34,
                                           fontWeight: FontWeight.w900,
                                           color: _probColor(top.probability),
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
                                         ),
                                       ),
                                     ],
@@ -2174,7 +2192,9 @@ class _ResultScreenState extends State<ResultScreen> {
                                 ),
                               ),
                               const SizedBox(width: 12),
-                              const CatMascot(size: 76, withMagnifier: false),
+                              const RepaintBoundary(
+                                child: CatMascot(size: 76, withMagnifier: false),
+                              ),
                             ],
                           ),
                           if (top != null) ...[
@@ -2352,6 +2372,9 @@ class _ResultScreenState extends State<ResultScreen> {
                                 color: pColor,
                                 fontSize: 12,
                                 fontWeight: FontWeight.w700,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures(),
+                                ],
                               ),
                             ),
                           ),

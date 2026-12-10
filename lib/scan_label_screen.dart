@@ -1,13 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'allergen_matcher.dart';
 import 'backoffice_ai.dart';
 import 'local_db.dart';
+import 'native_ui.dart';
 import 'theme.dart';
 
 /// Dual-Mode Scan Label Produk: OCR on-device (ML Kit)
@@ -54,7 +54,7 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
 
   void _switchMode(ScanMode mode) {
     if (_mode == mode) return;
-    HapticFeedback.selectionClick();
+    AppHaptics.selection();
     setState(() {
       _mode = mode;
       if (_rawText.isNotEmpty) {
@@ -82,7 +82,7 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
   }
 
   Future<void> _scan(ImageSource src) async {
-    HapticFeedback.lightImpact();
+    AppHaptics.light();
     final picked =
         await _picker.pickImage(source: src, imageQuality: 85, maxWidth: 1600);
     if (picked == null) return;
@@ -184,7 +184,368 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
   Color _riskColor(int score) {
     if (score >= 4) return AppTheme.danger;
     if (score == 3) return AppTheme.warning;
-    return AppTheme.warning;
+    return AppTheme.success;
+  }
+
+  int get _maxRiskScore => _hits.isEmpty
+      ? 0
+      : _hits.map((h) => h.riskScore).reduce((a, b) => a > b ? a : b);
+
+  int get _riskLevelIndex {
+    if (_hits.isEmpty) return 0; // Aman
+    if (_maxRiskScore >= 4) return 2; // Hindari
+    return 1; // Waspada
+  }
+
+  String _riskLevelLabel(int index) {
+    switch (index) {
+      case 2:
+        return 'Hindari';
+      case 1:
+        return 'Waspada';
+      default:
+        return 'Aman';
+    }
+  }
+
+  Color _riskLevelColor(int index) {
+    switch (index) {
+      case 2:
+        return AppTheme.danger;
+      case 1:
+        return AppTheme.warning;
+      default:
+        return AppTheme.success;
+    }
+  }
+
+  String _ingredientExplanation(AllergenHit hit) {
+    final isFood = _mode == ScanMode.food;
+    if (isFood) {
+      if (hit.riskScore >= 4) {
+        return 'Termasuk pemicu alergi makanan berisiko tinggi (${hit.category}). '
+            'Hindari konsumsi bila kamu memiliki riwayat alergi terkait dan periksa juga peringatan kontaminasi silang pada kemasan.';
+      }
+      return 'Terdeteksi sebagai pemicu makanan (${hit.category}). '
+          'Perhatikan porsi dan reaksi tubuh terutama bila kamu sensitif terhadap histamin atau bahan tambahan pangan.';
+    }
+    if (hit.riskScore >= 4) {
+      return 'Bahan INCI ini tergolong berisiko tinggi memicu alergi kontak atau iritasi (${hit.category}). '
+          'Sebaiknya hindari untuk kulit sensitif, eksim, atau skin barrier yang sedang terganggu.';
+    }
+    return 'Bahan INCI ini berpotensi menimbulkan iritasi ringan atau komedogenik (${hit.category}). '
+        'Lakukan patch test di area belakang telinga atau lipatan siku selama 24–48 jam sebelum pemakaian rutin.';
+  }
+
+  void _showIngredientSheet(AllergenHit hit) {
+    final riskColor = _riskColor(hit.riskScore);
+    final riskText = hit.riskScore >= 4
+        ? 'Risiko Tinggi'
+        : hit.riskScore == 3
+            ? 'Risiko Sedang'
+            : 'Risiko Rendah';
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: AppTheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (sheetContext) {
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(20, 10, 20, 24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppTheme.borderSubtle,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          hit.label,
+                          style: TextStyle(
+                            color: AppTheme.text,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        if (hit.category.isNotEmpty) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            hit.category,
+                            style: TextStyle(
+                              color: AppTheme.muted,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  TactilePress(
+                    onTap: () => Navigator.of(sheetContext).pop(),
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: AppTheme.surface2,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: AppTheme.borderSubtle,
+                          width: 1,
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 18,
+                        color: AppTheme.muted,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: riskColor.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(
+                        color: riskColor.withValues(alpha: 0.35),
+                        width: 1,
+                      ),
+                    ),
+                    child: Text(
+                      '$riskText • ${hit.riskScore}/5',
+                      style: TextStyle(
+                        color: riskColor,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surface2,
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(
+                        color: AppTheme.borderSubtle,
+                        width: 1,
+                      ),
+                    ),
+                    child: Text(
+                      'Cocok: "${hit.evidence}"',
+                      style: TextStyle(
+                        color: AppTheme.muted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppTheme.surface2,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: AppTheme.borderSubtle, width: 1),
+                ),
+                child: Text(
+                  _ingredientExplanation(hit),
+                  style: TextStyle(
+                    color: AppTheme.text,
+                    fontSize: 13.5,
+                    height: 1.5,
+                  ),
+                ),
+              ),
+              if (hit.alternative != null && hit.alternative!.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.success.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: AppTheme.success.withValues(alpha: 0.32),
+                      width: 1,
+                    ),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(Icons.check_circle_outline_rounded,
+                          color: AppTheme.success, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Alternatif Lebih Aman',
+                              style: TextStyle(
+                                color: AppTheme.success,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              hit.alternative!,
+                              style: TextStyle(
+                                color: AppTheme.text,
+                                fontSize: 13,
+                                height: 1.4,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildRiskMeterBar() {
+    final activeIdx = _riskLevelIndex;
+    final activeColor = _riskLevelColor(activeIdx);
+    final activeLabel = _riskLevelLabel(activeIdx);
+    final segments = [
+      (label: 'Aman', color: AppTheme.success),
+      (label: 'Waspada', color: AppTheme.warning),
+      (label: 'Hindari', color: AppTheme.danger),
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.borderSubtle, width: 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 8,
+                height: 8,
+                decoration: BoxDecoration(
+                  color: activeColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                'Status Risiko: $activeLabel',
+                style: TextStyle(
+                  color: AppTheme.text,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  letterSpacing: -0.1,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                _hits.isEmpty
+                    ? '0 temuan • 0/5'
+                    : '${_hits.length} temuan • $_maxRiskScore/5',
+                style: TextStyle(
+                  color: activeColor,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              for (var i = 0; i < segments.length; i++) ...[
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      AnimatedContainer(
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        height: 6,
+                        decoration: BoxDecoration(
+                          color: i <= activeIdx
+                              ? segments[i].color
+                              : AppTheme.surface2,
+                          borderRadius: BorderRadius.circular(99),
+                          border: Border.all(
+                            color: i <= activeIdx
+                                ? segments[i].color
+                                : AppTheme.borderSubtle,
+                            width: 1,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(
+                        segments[i].label,
+                        style: TextStyle(
+                          color: i == activeIdx
+                              ? segments[i].color
+                              : AppTheme.muted,
+                          fontSize: 11,
+                          fontWeight: i == activeIdx
+                              ? FontWeight.w600
+                              : FontWeight.w500,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (i < segments.length - 1) const SizedBox(width: 6),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -193,6 +554,9 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
     final isFood = _mode == ScanMode.food;
     return Scaffold(
       body: CustomScrollView(
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
           const NativeSliverHeader(title: 'Scan Label Produk'),
@@ -248,7 +612,7 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
                     children: [
                       Icon(Icons.wb_sunny_outlined,
                           color: AppTheme.accent, size: 18),
-                      SizedBox(width: 8),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           'Tips: Foto di permukaan datar & hindari pantulan cahaya (anti-glare) agar teks terbaca akurat.',
@@ -305,7 +669,7 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
                       children: [
                         Icon(Icons.document_scanner_outlined,
                             color: AppTheme.accent, size: 36),
-                        SizedBox(height: 10),
+                        const SizedBox(height: 10),
                         Text(
                           'Siap memindai label komposisi',
                           style: TextStyle(
@@ -314,7 +678,7 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
                             fontSize: 14,
                           ),
                         ),
-                        SizedBox(height: 6),
+                        const SizedBox(height: 6),
                         Text(
                           '1. Pilih mode Makanan atau Skincare di atas.\n'
                           '2. Ambil foto daftar komposisi (Ingredients).\n'
@@ -333,21 +697,27 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
                   const SizedBox(height: 24),
                   Center(
                     child: Column(children: [
-                      CircularProgressIndicator(),
-                      SizedBox(height: 10),
+                      IosActivitySpinner(size: 26, color: AppTheme.accent),
+                      const SizedBox(height: 10),
                       Text('Membaca label...',
                           style: TextStyle(color: AppTheme.muted)),
                     ]),
                   ),
                 ],
+                if (_rawText.isNotEmpty && !_busy) ...[
+                  const SizedBox(height: 20),
+                  _buildRiskMeterBar(),
+                ],
                 if (_hits.isNotEmpty) ...[
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 14),
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppTheme.danger.withOpacity(.08),
-                      border:
-                          Border.all(color: AppTheme.danger.withOpacity(.4)),
+                      color: AppTheme.danger.withValues(alpha: 0.08),
+                      border: Border.all(
+                        color: AppTheme.danger.withValues(alpha: 0.38),
+                        width: 1,
+                      ),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Column(
@@ -363,74 +733,102 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
                                   ? '${_hits.length} Pemicu Makanan Terdeteksi'
                                   : '${_hits.length} Bahan Skincare Berisiko Terdeteksi',
                               style: TextStyle(
-                                  color: AppTheme.danger,
-                                  fontWeight: FontWeight.w600),
+                                color: AppTheme.danger,
+                                fontWeight: FontWeight.w600,
+                                fontFeatures: const [
+                                  FontFeature.tabularFigures()
+                                ],
+                              ),
                             ),
                           ),
                         ]),
-                        const SizedBox(height: 12),
-                        ..._hits.map((h) => Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: AppTheme.surface2,
-                                borderRadius: BorderRadius.circular(10),
-                                border: Border.all(
-                                    color: _riskColor(h.riskScore)
-                                        .withOpacity(.35)),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
+                        const SizedBox(height: 6),
+                        Text(
+                          'Ketuk bahan di bawah untuk melihat penjelasan risiko.',
+                          style:
+                              TextStyle(color: AppTheme.muted, fontSize: 11.5),
+                        ),
+                        const SizedBox(height: 10),
+                        ..._hits.map((h) => Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: TactilePress(
+                                onTap: () => _showIngredientSheet(h),
+                                child: Container(
+                                  padding: const EdgeInsets.all(10),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.surface2,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: _riskColor(h.riskScore)
+                                          .withValues(alpha: 0.35),
+                                      width: 1,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Expanded(
-                                        child: Text(
-                                          h.label,
-                                          style: TextStyle(
-                                            color: AppTheme.text,
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: 13,
+                                      Row(
+                                        children: [
+                                          Expanded(
+                                            child: Text(
+                                              h.label,
+                                              style: TextStyle(
+                                                color: AppTheme.text,
+                                                fontWeight: FontWeight.w600,
+                                                fontSize: 13,
+                                              ),
+                                            ),
                                           ),
-                                        ),
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: _riskColor(h.riskScore)
-                                              .withOpacity(.18),
-                                          borderRadius:
-                                              BorderRadius.circular(99),
-                                        ),
-                                        child: Text(
-                                          'Risiko ${h.riskScore}/5',
-                                          style: TextStyle(
-                                            color: _riskColor(h.riskScore),
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: _riskColor(h.riskScore)
+                                                  .withValues(alpha: 0.16),
+                                              borderRadius:
+                                                  BorderRadius.circular(99),
+                                            ),
+                                            child: Text(
+                                              'Risiko ${h.riskScore}/5',
+                                              style: TextStyle(
+                                                color: _riskColor(h.riskScore),
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
+                                                fontFeatures: const [
+                                                  FontFeature.tabularFigures()
+                                                ],
+                                              ),
+                                            ),
                                           ),
-                                        ),
+                                          const SizedBox(width: 4),
+                                          Icon(
+                                            Icons.chevron_right_rounded,
+                                            size: 16,
+                                            color: AppTheme.muted,
+                                          ),
+                                        ],
                                       ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        '${h.category} • Cocok: "${h.evidence}"',
+                                        style: TextStyle(
+                                            color: AppTheme.muted,
+                                            fontSize: 11),
+                                      ),
+                                      if (h.alternative != null &&
+                                          h.alternative!.isNotEmpty) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          'Alternatif aman: ${h.alternative}',
+                                          style: TextStyle(
+                                              color: AppTheme.success,
+                                              fontSize: 11),
+                                        ),
+                                      ],
                                     ],
                                   ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    '${h.category} • Cocok: "${h.evidence}"',
-                                    style: TextStyle(
-                                        color: AppTheme.muted, fontSize: 11),
-                                  ),
-                                  if (h.alternative != null &&
-                                      h.alternative!.isNotEmpty) ...[
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      'Alternatif aman: ${h.alternative}',
-                                      style: TextStyle(
-                                          color: AppTheme.success,
-                                          fontSize: 11),
-                                    ),
-                                  ],
-                                ],
+                                ),
                               ),
                             )),
                         if (_llmSummary != null) ...[
@@ -442,8 +840,11 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
                         if (_aiSummaryFailed) ...[
                           const SizedBox(height: 8),
                           TextButton.icon(
-                            onPressed: () => _fetchAiSummary(
-                                _hits, _rawText, _mode, _scanToken),
+                            onPressed: () {
+                              AppHaptics.light();
+                              _fetchAiSummary(
+                                  _hits, _rawText, _mode, _scanToken);
+                            },
                             icon: const Icon(Icons.refresh, size: 16),
                             label: const Text('Coba lagi ringkasan AI'),
                           ),
@@ -452,21 +853,22 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
                     ),
                   ),
                 ] else if (_rawText.isNotEmpty && !_busy) ...[
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 14),
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: AppTheme.success.withOpacity(.08),
+                      color: AppTheme.success.withValues(alpha: 0.08),
                       border: Border.all(
-                          color: AppTheme.success.withOpacity(.4)),
+                        color: AppTheme.success.withValues(alpha: 0.38),
+                        width: 1,
+                      ),
                       borderRadius: BorderRadius.circular(14),
                     ),
                     child: Text(
                       isFood
                           ? '✅ Tidak ada alergen BPOM atau pemicu makanan berisiko terdeteksi di label ini.'
                           : '✅ Tidak ada bahan INCI alergen/iritan utama yang terdeteksi di label skincare ini.',
-                      style:
-                          TextStyle(color: AppTheme.text, fontSize: 13),
+                      style: TextStyle(color: AppTheme.text, fontSize: 13),
                     ),
                   ),
                 ],

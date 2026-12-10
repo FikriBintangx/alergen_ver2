@@ -8,6 +8,7 @@ import 'package:http/http.dart' as http;
 import 'backoffice_ai.dart';
 import 'cat_mascot.dart';
 import 'local_db.dart';
+import 'native_ui.dart';
 import 'rag_service.dart';
 import 'theme.dart';
 
@@ -59,6 +60,11 @@ class _ChatScreenState extends State<ChatScreen>
   bool _aiOnline = false;
   bool _showScrollToBottom = false;
   late final AnimationController _mascotAnim;
+
+  int _followUpMsgIndex = -1;
+  bool _followUpDismissed = false;
+  final Map<int, String> _selectedFollowUps = {};
+  final Map<int, TextEditingController> _otherFollowUpCtrls = {};
 
   static const List<_StarterItem> _defaultPrompts = [
     _StarterItem(
@@ -176,10 +182,21 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   Future<void> _clearHistory() async {
-    HapticFeedback.lightImpact();
+    AppHaptics.light();
     await LocalDb.clearChatMessages();
     if (!mounted) return;
+    _resetFollowUpState();
     setState(() => _msgs.clear());
+  }
+
+  void _resetFollowUpState() {
+    _followUpMsgIndex = -1;
+    _followUpDismissed = false;
+    _selectedFollowUps.clear();
+    for (final c in _otherFollowUpCtrls.values) {
+      c.dispose();
+    }
+    _otherFollowUpCtrls.clear();
   }
 
   @override
@@ -188,14 +205,19 @@ class _ChatScreenState extends State<ChatScreen>
     _mascotAnim.dispose();
     _ctrl.dispose();
     _scroll.dispose();
+    for (final c in _otherFollowUpCtrls.values) {
+      c.dispose();
+    }
+    _otherFollowUpCtrls.clear();
     super.dispose();
   }
 
   Future<void> _send([String? preset]) async {
     final q = (preset ?? _ctrl.text).trim();
     if (q.isEmpty || _loading) return;
-    HapticFeedback.lightImpact();
+    AppHaptics.light();
     if (preset == null) _ctrl.clear();
+    _resetFollowUpState();
     setState(() {
       _msgs.add(_Msg(user: true, text: q));
       _loading = true;
@@ -385,121 +407,383 @@ class _ChatScreenState extends State<ChatScreen>
       );
     }
 
-    const kvPrefixes = [
-      'Penanganan awal:',
-      'Ke dokter jika:',
-      'Alias di label:',
-      'Alternatif aman:',
-      'Tindakan segera:',
-      'Gejala:',
-    ];
+    return RichAnswerText(
+      text: text,
+      textColor: AppTheme.text,
+      secondaryColor: AppTheme.muted,
+      accentColor: AppTheme.accent,
+      fontSize: 13.8,
+    );
+  }
 
-    final lines = text.split('\n');
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: List.generate(lines.length, (idx) {
-        final raw = lines[idx];
-        final line = raw.trim();
-        if (line.isEmpty) {
-          return const SizedBox(height: 10);
-        }
-        if (line.startsWith('• ')) {
-          return Padding(
-            padding: EdgeInsets.only(top: idx == 0 ? 0 : 4, bottom: 4),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  margin: const EdgeInsets.only(top: 6),
-                  width: 6,
-                  height: 6,
+  void _showMessageContextMenu(_Msg msg) {
+    AppHaptics.medium();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        final bottomInset = MediaQuery.paddingOf(sheetCtx).bottom;
+        return Container(
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            border: Border.all(color: AppTheme.borderSubtle),
+          ),
+          padding: EdgeInsets.fromLTRB(16, 10, 16, bottomInset + 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppTheme.muted.withOpacity(0.35),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TactilePress(
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: msg.text));
+                  Navigator.of(sheetCtx).pop();
+                  if (!mounted) return;
+                  showFloatingToast(context, 'Teks disalin ke clipboard');
+                },
+                child: Container(
+                  width: double.infinity,
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
                   decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: AppTheme.accent,
+                    color: AppTheme.bg,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: AppTheme.borderSubtle),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.copy_rounded,
+                        size: 18,
+                        color: AppTheme.accent,
+                      ),
+                      const SizedBox(width: 12),
+                      Text(
+                        'Salin teks',
+                        style: TextStyle(
+                          color: AppTheme.text,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(
-                    line.substring(2).trim(),
-                    style: TextStyle(
-                      color: AppTheme.text,
-                      fontSize: 14.5,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: -0.2,
-                      height: 1.35,
-                    ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  List<String> _extractBulletQuestions(String text) {
+    final questions = <String>[];
+    final lines = text.replaceAll('\r\n', '\n').split('\n');
+    final bulletRe = RegExp(r'^(?:•|-|\*|\d+[.)])\s+(.+\?)\s*$');
+    for (final raw in lines) {
+      final line = raw.trim();
+      final match = bulletRe.firstMatch(line);
+      if (match != null) {
+        final q = match
+            .group(1)!
+            .replaceAll(RegExp(r'\*\*|__|`'), '')
+            .trim();
+        if (q.isNotEmpty) {
+          questions.add(q);
+        }
+      }
+    }
+    return questions.take(3).toList();
+  }
+
+  List<String> _choicesForQuestion(String question) {
+    final lower = question.toLowerCase();
+
+    // Extract explicit parenthetical options like "(wajah, tangan, atau badan)"
+    final parenMatch = RegExp(r'\(([^)]{4,60})\)').firstMatch(question);
+    if (parenMatch != null) {
+      final rawOpts = parenMatch
+          .group(1)!
+          .replaceFirst(RegExp(r'^(?:misal(?:nya)?|seperti|contoh)\s*:?\s*',
+              caseSensitive: false), '')
+          .split(RegExp(r',|\s+atau\s+|/'))
+          .map((e) => e.trim())
+          .where((e) => e.length >= 2 && e.length <= 24)
+          .toList();
+      if (rawOpts.length >= 2) {
+        return rawOpts.take(4).toList();
+      }
+    }
+
+    if (lower.contains('di mana') ||
+        lower.contains('bagian') ||
+        lower.contains('area') ||
+        lower.contains('lokasi') ||
+        lower.contains('muncul di')) {
+      return const ['Wajah', 'Tangan / Lengan', 'Badan', 'Seluruh tubuh'];
+    }
+    if (lower.contains('berapa lama') ||
+        lower.contains('sejak kapan') ||
+        lower.contains('sudah berapa') ||
+        lower.contains('durasi') ||
+        lower.contains('kapan mulai')) {
+      return const ['Baru hari ini', '1–3 hari', '> 1 minggu', 'Sering kambuh'];
+    }
+    if (lower.contains('makanan') ||
+        lower.contains('minuman') ||
+        lower.contains('produk') ||
+        lower.contains('skincare') ||
+        lower.contains('pemicu') ||
+        lower.contains('konsumsi') ||
+        lower.contains('setelah')) {
+      return const ['Makanan', 'Skincare / Produk', 'Obat', 'Debu / Cuaca'];
+    }
+    if (lower.contains('parah') ||
+        lower.contains('gejala lain') ||
+        lower.contains('keluhan lain') ||
+        lower.contains('sesak') ||
+        lower.contains('bengkak') ||
+        lower.contains('demam')) {
+      return const ['Ringan', 'Sedang', 'Cukup parah', 'Ada bengkak / sesak'];
+    }
+    return const ['Ya', 'Tidak', 'Kurang yakin'];
+  }
+
+  void _syncFollowUpToInput(List<String> questions) {
+    final parts = <String>[];
+    for (var i = 0; i < questions.length; i++) {
+      final sel = _selectedFollowUps[i];
+      if (sel == null) continue;
+      final val = sel == '__other__'
+          ? (_otherFollowUpCtrls[i]?.text.trim() ?? '')
+          : sel;
+      if (val.isEmpty) continue;
+      if (questions.length == 1) {
+        parts.add(val);
+      } else {
+        parts.add('${i + 1}) $val');
+      }
+    }
+    final combined = parts.join('; ');
+    _ctrl.value = TextEditingValue(
+      text: combined,
+      selection: TextSelection.collapsed(offset: combined.length),
+    );
+  }
+
+  Widget _buildFollowUpCard(List<String> questions) {
+    final currentIdx = _msgs.length - 1;
+    if (_followUpMsgIndex != currentIdx) {
+      _followUpMsgIndex = currentIdx;
+      _followUpDismissed = false;
+      _selectedFollowUps.clear();
+      for (final c in _otherFollowUpCtrls.values) {
+        c.dispose();
+      }
+      _otherFollowUpCtrls.clear();
+    }
+    if (_followUpDismissed) return const SizedBox.shrink();
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
+      decoration: BoxDecoration(
+        color: AppTheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.borderSubtle),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.tune_rounded,
+                size: 14,
+                color: AppTheme.accent,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Jawab cepat pertanyaan di atas',
+                  style: TextStyle(
+                    color: AppTheme.text,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.1,
                   ),
+                ),
+              ),
+              GestureDetector(
+                onTap: () {
+                  AppHaptics.selection();
+                  setState(() => _followUpDismissed = true);
+                },
+                child: Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: Icon(
+                    Icons.close_rounded,
+                    size: 15,
+                    color: AppTheme.muted,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (var qi = 0; qi < questions.length; qi++) ...[
+            if (qi > 0) const SizedBox(height: 10),
+            Text(
+              questions.length > 1 ? '${qi + 1}. ${questions[qi]}' : questions[qi],
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: AppTheme.muted,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                ..._choicesForQuestion(questions[qi]).map((choice) {
+                  final selected = _selectedFollowUps[qi] == choice;
+                  return GestureDetector(
+                    onTap: () {
+                      AppHaptics.selection();
+                      setState(() {
+                        if (selected) {
+                          _selectedFollowUps.remove(qi);
+                        } else {
+                          _selectedFollowUps[qi] = choice;
+                        }
+                      });
+                      _syncFollowUpToInput(questions);
+                    },
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 140),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: selected
+                            ? AppTheme.accent.withOpacity(0.14)
+                            : AppTheme.bg,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: selected
+                              ? AppTheme.accent
+                              : AppTheme.borderSubtle,
+                        ),
+                      ),
+                      child: Text(
+                        choice,
+                        style: TextStyle(
+                          color: selected ? AppTheme.accent : AppTheme.text,
+                          fontSize: 11.5,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+                Builder(
+                  builder: (_) {
+                    final isOther = _selectedFollowUps[qi] == '__other__';
+                    return GestureDetector(
+                      onTap: () {
+                        AppHaptics.selection();
+                        setState(() {
+                          if (isOther) {
+                            _selectedFollowUps.remove(qi);
+                          } else {
+                            _selectedFollowUps[qi] = '__other__';
+                            _otherFollowUpCtrls.putIfAbsent(
+                              qi,
+                              () => TextEditingController(),
+                            );
+                          }
+                        });
+                        _syncFollowUpToInput(questions);
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 140),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: isOther
+                              ? AppTheme.accent.withOpacity(0.14)
+                              : AppTheme.bg,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(
+                            color: isOther
+                                ? AppTheme.accent
+                                : AppTheme.borderSubtle,
+                          ),
+                        ),
+                        child: Text(
+                          'Lainnya...',
+                          style: TextStyle(
+                            color: isOther ? AppTheme.accent : AppTheme.muted,
+                            fontSize: 11.5,
+                            fontWeight:
+                                isOther ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
-          );
-        }
-        if (line.startsWith('⚠️')) {
-          return Container(
-            margin: const EdgeInsets.symmetric(vertical: 4),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-            decoration: BoxDecoration(
-              color: AppTheme.danger.withOpacity(0.08),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: AppTheme.danger.withOpacity(0.28)),
-            ),
-            child: Text(
-              line,
-              style: TextStyle(
-                color: AppTheme.danger,
-                fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                height: 1.4,
-              ),
-            ),
-          );
-        }
-        for (final prefix in kvPrefixes) {
-          if (line.startsWith(prefix)) {
-            final rest = line.substring(prefix.length).trim();
-            return Padding(
-              padding: const EdgeInsets.only(top: 3),
-              child: Text.rich(
-                TextSpan(
-                  children: [
-                    TextSpan(
-                      text: '$prefix ',
-                      style: TextStyle(
-                        color: AppTheme.text,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        height: 1.55,
-                      ),
-                    ),
-                    TextSpan(
-                      text: rest,
-                      style: TextStyle(
-                        color: AppTheme.muted,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w400,
-                        height: 1.55,
-                      ),
-                    ),
-                  ],
+            if (_selectedFollowUps[qi] == '__other__') ...[
+              const SizedBox(height: 6),
+              TextField(
+                controller: _otherFollowUpCtrls.putIfAbsent(
+                  qi,
+                  () => TextEditingController(),
+                ),
+                onChanged: (_) => _syncFollowUpToInput(questions),
+                style: TextStyle(color: AppTheme.text, fontSize: 12.5),
+                decoration: InputDecoration(
+                  hintText: 'Tulis jawaban singkat...',
+                  hintStyle: TextStyle(color: AppTheme.muted, fontSize: 12),
+                  isDense: true,
+                  filled: true,
+                  fillColor: AppTheme.bg,
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: AppTheme.borderSubtle),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: AppTheme.borderSubtle),
+                  ),
+                  focusedBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(10),
+                    borderSide: BorderSide(color: AppTheme.accent),
+                  ),
                 ),
               ),
-            );
-          }
-        }
-        return Padding(
-          padding: const EdgeInsets.only(top: 2),
-          child: Text(
-            line,
-            style: TextStyle(
-              color: AppTheme.text,
-              fontSize: 13.8,
-              height: 1.6,
-              letterSpacing: 0.05,
-            ),
-          ),
-        );
-      }),
+            ],
+          ],
+        ],
+      ),
     );
   }
 
@@ -697,43 +981,69 @@ class _ChatScreenState extends State<ChatScreen>
           controller: _scroll,
           physics: const BouncingScrollPhysics(),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-          itemCount: _msgs.length + (_loading ? 1 : 0),
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+          itemCount: 1 + _msgs.length + (_loading ? 1 : 0),
           itemBuilder: (context, i) {
-            if (i == _msgs.length) {
+            if (i == 0) {
+              return Center(
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: AppTheme.surface,
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(color: AppTheme.borderSubtle),
+                  ),
+                  child: Text(
+                    'Hari ini',
+                    style: TextStyle(
+                      color: AppTheme.muted,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: 0.1,
+                    ),
+                  ),
+                ),
+              );
+            }
+            final msgIdx = i - 1;
+            if (msgIdx == _msgs.length) {
               return const Align(
                 alignment: Alignment.centerLeft,
                 child: _TypingBubble(),
               );
             }
-            final m = _msgs[i];
+            final m = _msgs[msgIdx];
             final maxW =
                 (m.user ? screenW * 0.78 : screenW * 0.88).clamp(220.0, 560.0);
             return Align(
               alignment: m.user ? Alignment.centerRight : Alignment.centerLeft,
-              child: Container(
-                margin: const EdgeInsets.only(bottom: 16),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-                constraints: BoxConstraints(maxWidth: maxW),
-                decoration: BoxDecoration(
-                  color: m.user ? AppTheme.bubble : AppTheme.surface,
-                  border: Border.all(
-                    color: m.user
-                        ? AppTheme.accent.withOpacity(.28)
-                        : AppTheme.borderSubtle,
+              child: GestureDetector(
+                onLongPress: () => _showMessageContextMenu(m),
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                  constraints: BoxConstraints(maxWidth: maxW),
+                  decoration: BoxDecoration(
+                    color: m.user ? AppTheme.bubble : AppTheme.surface,
+                    border: Border.all(
+                      color: m.user
+                          ? AppTheme.accent.withOpacity(.28)
+                          : AppTheme.borderSubtle,
+                    ),
+                    borderRadius: BorderRadius.only(
+                      topLeft: const Radius.circular(18),
+                      topRight: const Radius.circular(18),
+                      bottomLeft: Radius.circular(m.user ? 18 : 4),
+                      bottomRight: Radius.circular(m.user ? 4 : 18),
+                    ),
                   ),
-                  borderRadius: BorderRadius.only(
-                    topLeft: const Radius.circular(18),
-                    topRight: const Radius.circular(18),
-                    bottomLeft: Radius.circular(m.user ? 18 : 4),
-                    bottomRight: Radius.circular(m.user ? 4 : 18),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildFormattedBody(m.text, m.user),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildFormattedBody(m.text, m.user),
                     if (!m.user && m.engine != null) ...[
                       const SizedBox(height: 14),
                       Container(
@@ -815,7 +1125,8 @@ class _ChatScreenState extends State<ChatScreen>
                         ),
                       ),
                     ],
-                  ],
+                    ],
+                  ),
                 ),
               ),
             );
@@ -890,12 +1201,22 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   Widget _buildComposer(double bottomPad) {
+    final followUpQuestions =
+        (_msgs.isNotEmpty && !_msgs.last.user && !_loading)
+            ? _extractBulletQuestions(_msgs.last.text)
+            : const <String>[];
+
     return Padding(
       padding: EdgeInsets.fromLTRB(20, 4, 20, bottomPad),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (_msgs.isNotEmpty && _starterPrompts.isNotEmpty && !_loading)
+          if (followUpQuestions.isNotEmpty)
+            _buildFollowUpCard(followUpQuestions),
+          if (_msgs.isNotEmpty &&
+              _starterPrompts.isNotEmpty &&
+              !_loading &&
+              followUpQuestions.isEmpty)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: SizedBox(
