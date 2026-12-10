@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'dart:ui' show ImageFilter;
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'rag_service.dart';
 import 'package:flutter/services.dart';
@@ -85,7 +86,10 @@ Future<void> showAlergiQPopup(
             SizedBox(
               width: double.infinity,
               child: ElevatedButton(
-                onPressed: () => Navigator.of(ctx).pop(),
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  Navigator.of(ctx).pop();
+                },
                 child: Text(buttonLabel),
               ),
             ),
@@ -94,6 +98,17 @@ Future<void> showAlergiQPopup(
       ),
     ),
   );
+}
+
+class _BouncingScrollBehavior extends NativeScrollBehavior {
+  const _BouncingScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) {
+    return const BouncingScrollPhysics(
+      parent: AlwaysScrollableScrollPhysics(),
+    );
+  }
 }
 
 class AlergiQApp extends StatelessWidget {
@@ -105,10 +120,19 @@ class AlergiQApp extends StatelessWidget {
       valueListenable: AppTheme.isDarkNotifier,
       builder: (_, isDark, __) {
         _applySystemBars(isDark);
+        final baseTheme = isDark ? AppTheme.dark : AppTheme.light;
         return MaterialApp(
           title: 'AlergiQ',
-          scrollBehavior: const NativeScrollBehavior(),
-          theme: isDark ? AppTheme.dark : AppTheme.light,
+          scrollBehavior: const _BouncingScrollBehavior(),
+          theme: baseTheme.copyWith(
+            pageTransitionsTheme: const PageTransitionsTheme(
+              builders: {
+                TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+                TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+                TargetPlatform.macOS: CupertinoPageTransitionsBuilder(),
+              },
+            ),
+          ),
           home: const MainNav(),
           routes: {'/login': (_) => const LoginScreen()},
           debugShowCheckedModeBanner: false,
@@ -385,6 +409,7 @@ void showDisclaimer(BuildContext context) {
       actions: [
         TextButton(
           onPressed: () {
+            HapticFeedback.selectionClick();
             LocalDb.setMeta('disclaimer_accepted', '1');
             Navigator.pop(ctx);
           },
@@ -615,7 +640,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 16),
                         ElevatedButton.icon(
-                          onPressed: () => _goNext(context),
+                          onPressed: () {
+                            HapticFeedback.selectionClick();
+                            _goNext(context);
+                          },
                           icon: const Icon(Icons.arrow_forward, size: 18),
                           label: const Text('Mulai Skrining'),
                         ),
@@ -624,8 +652,10 @@ class _LoginScreenState extends State<LoginScreen> {
                           children: [
                             Expanded(
                               child: OutlinedButton.icon(
-                                onPressed: () =>
-                                    setState(() => _editingProfile = true),
+                                onPressed: () {
+                                  HapticFeedback.selectionClick();
+                                  setState(() => _editingProfile = true);
+                                },
                                 icon: const Icon(Icons.edit_outlined, size: 16),
                                 label: const Text('Ubah Profil'),
                               ),
@@ -796,7 +826,12 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 16),
                         ElevatedButton.icon(
-                          onPressed: _busy ? null : _saveProfileAndStart,
+                          onPressed: _busy
+                              ? null
+                              : () {
+                                  HapticFeedback.selectionClick();
+                                  _saveProfileAndStart();
+                                },
                           icon: const Icon(Icons.arrow_forward, size: 18),
                           label: const Text('Simpan & Mulai Skrining'),
                         ),
@@ -806,7 +841,10 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 14),
                   // Opsi 2: Langsung Mulai Tanpa Isi Data
                   OutlinedButton.icon(
-                    onPressed: () => _goNext(context),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      _goNext(context);
+                    },
                     icon: const Icon(Icons.flash_on_outlined, size: 18),
                     label: const Text('Langsung Mulai Tanpa Isi Data'),
                   ),
@@ -1446,7 +1484,10 @@ class _PhotoScreenState extends State<PhotoScreen> {
               ),
               const SizedBox(height: 20),
               ElevatedButton(
-                onPressed: () => _goNext(context),
+                onPressed: () {
+                  HapticFeedback.selectionClick();
+                  _goNext(context);
+                },
                 child: const Text('Lanjut'),
               ),
             ],
@@ -1769,7 +1810,12 @@ class _QuestionnaireScreenState extends State<QuestionnaireScreen> {
               ],
               const SizedBox(height: 24),
               ElevatedButton(
-                onPressed: _loading ? null : _submit,
+                onPressed: _loading
+                    ? null
+                    : () {
+                        HapticFeedback.selectionClick();
+                        _submit();
+                      },
                 child: _loading
                     ? const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -2452,8 +2498,10 @@ class _ResultScreenState extends State<ResultScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: ElevatedButton.icon(
-                    onPressed: () =>
-                        Navigator.popUntil(context, (r) => r.isFirst),
+                    onPressed: () {
+                      HapticFeedback.selectionClick();
+                      Navigator.popUntil(context, (r) => r.isFirst);
+                    },
                     icon: const Icon(Icons.refresh, size: 18),
                     label: const Text('Mulai Lagi'),
                   ),

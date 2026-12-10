@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -18,10 +19,17 @@ class ChatScreen extends StatefulWidget {
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
+class _SourceRef {
+  final String title;
+  final String? url;
+  final String? subtitle;
+  const _SourceRef({required this.title, this.url, this.subtitle});
+}
+
 class _Msg {
   final bool user;
   final String text;
-  final List<String> sources;
+  final List<_SourceRef> sources;
   final String? engine; // 'ai' | 'dataset'
   _Msg({
     required this.user,
@@ -49,6 +57,7 @@ class _ChatScreenState extends State<ChatScreen>
   final List<_Msg> _msgs = [];
   bool _loading = false;
   bool _aiOnline = false;
+  bool _showScrollToBottom = false;
   late final AnimationController _mascotAnim;
 
   static const List<_StarterItem> _defaultPrompts = [
@@ -79,9 +88,20 @@ class _ChatScreenState extends State<ChatScreen>
       vsync: this,
       duration: const Duration(milliseconds: 2600),
     );
+    _scroll.addListener(_onScroll);
     _loadHistory();
     _loadFaq();
     _checkAiOnline();
+  }
+
+  void _onScroll() {
+    if (!_scroll.hasClients) return;
+    final distFromBottom =
+        _scroll.position.maxScrollExtent - _scroll.position.pixels;
+    final shouldShow = distFromBottom > 140;
+    if (shouldShow != _showScrollToBottom && mounted) {
+      setState(() => _showScrollToBottom = shouldShow);
+    }
   }
 
   Future<void> _checkAiOnline() async {
@@ -164,6 +184,7 @@ class _ChatScreenState extends State<ChatScreen>
 
   @override
   void dispose() {
+    _scroll.removeListener(_onScroll);
     _mascotAnim.dispose();
     _ctrl.dispose();
     _scroll.dispose();
@@ -173,7 +194,7 @@ class _ChatScreenState extends State<ChatScreen>
   Future<void> _send([String? preset]) async {
     final q = (preset ?? _ctrl.text).trim();
     if (q.isEmpty || _loading) return;
-    HapticFeedback.selectionClick();
+    HapticFeedback.lightImpact();
     if (preset == null) _ctrl.clear();
     setState(() {
       _msgs.add(_Msg(user: true, text: q));
@@ -185,13 +206,29 @@ class _ChatScreenState extends State<ChatScreen>
       final ans = await _rag.ask(q, forceOffline: !_aiOnline);
       LocalDb.saveChatMessage('assistant', ans.answer);
       if (!mounted) return;
+      final parsedSources = ans.sources.map((s) {
+        final type = (s['type'] ?? '').toString().trim();
+        final section = (s['section'] ?? '').toString().trim();
+        final title = (s['title'] ?? '').toString().trim();
+        final url = (s['url'] ?? '').toString().trim();
+        final label = title.isNotEmpty
+            ? title
+            : [type, section].where((e) => e.isNotEmpty).join(' / ');
+        final sub = title.isNotEmpty && (type.isNotEmpty || section.isNotEmpty)
+            ? [type, section].where((e) => e.isNotEmpty).join(' · ')
+            : null;
+        return _SourceRef(
+          title: label.isNotEmpty ? label : 'Dataset Lokal AlergiQ',
+          url: url.isNotEmpty ? url : null,
+          subtitle: sub,
+        );
+      }).toList();
       setState(() {
         _msgs.add(_Msg(
           user: false,
           text: ans.answer,
           engine: ans.engine,
-          sources:
-              ans.sources.map((s) => '${s['type']} / ${s['section']}').toList(),
+          sources: parsedSources,
         ));
       });
     } catch (_) {
@@ -223,6 +260,7 @@ class _ChatScreenState extends State<ChatScreen>
 
   Widget _buildWelcomeState() {
     return SingleChildScrollView(
+      physics: const BouncingScrollPhysics(),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       padding: const EdgeInsets.fromLTRB(22, 28, 22, 20),
       child: Column(
@@ -465,107 +503,369 @@ class _ChatScreenState extends State<ChatScreen>
     );
   }
 
-  Widget _buildMessageList(double screenW) {
-    return ListView.builder(
-      controller: _scroll,
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
-      itemCount: _msgs.length + (_loading ? 1 : 0),
-      itemBuilder: (context, i) {
-        if (i == _msgs.length) {
-          return const Align(
-            alignment: Alignment.centerLeft,
-            child: _TypingBubble(),
-          );
-        }
-        final m = _msgs[i];
-        final maxW =
-            (m.user ? screenW * 0.78 : screenW * 0.88).clamp(220.0, 560.0);
-        return Align(
-          alignment: m.user ? Alignment.centerRight : Alignment.centerLeft,
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 16),
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-            constraints: BoxConstraints(maxWidth: maxW),
-            decoration: BoxDecoration(
-              color: m.user ? AppTheme.bubble : AppTheme.surface,
-              border: Border.all(
-                color: m.user
-                    ? AppTheme.accent.withOpacity(.28)
-                    : AppTheme.borderSubtle,
+  void _showSourcesSheet(List<_SourceRef> sources) {
+    HapticFeedback.lightImpact();
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetCtx) {
+        final bottomInset = MediaQuery.paddingOf(sheetCtx).bottom;
+        return Container(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetCtx).height * 0.62,
+          ),
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
+            border: Border.all(color: AppTheme.borderSubtle),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 10),
+              Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppTheme.muted.withOpacity(0.35),
+                  borderRadius: BorderRadius.circular(999),
+                ),
               ),
-              borderRadius: BorderRadius.only(
-                topLeft: const Radius.circular(18),
-                topRight: const Radius.circular(18),
-                bottomLeft: Radius.circular(m.user ? 18 : 4),
-                bottomRight: Radius.circular(m.user ? 4 : 18),
-              ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildFormattedBody(m.text, m.user),
-                if (!m.user && m.engine != null) ...[
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.only(top: 8),
-                    decoration: BoxDecoration(
-                      border: Border(
-                        top: BorderSide(color: AppTheme.borderSubtle),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 14, 16, 12),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.menu_book_outlined,
+                      size: 18,
+                      color: AppTheme.accent,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Sumber Referensi (${sources.length})',
+                        style: TextStyle(
+                          color: AppTheme.text,
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.2,
+                        ),
                       ),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              m.engine == 'ai'
-                                  ? Icons.auto_awesome
-                                  : Icons.menu_book_outlined,
-                              size: 13,
-                              color: m.engine == 'ai'
-                                  ? AppTheme.accent
-                                  : AppTheme.success,
+                    GestureDetector(
+                      onTap: () => Navigator.of(sheetCtx).pop(),
+                      child: Container(
+                        width: 32,
+                        height: 32,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: AppTheme.borderSubtle.withOpacity(0.5),
+                        ),
+                        child: Icon(
+                          Icons.close_rounded,
+                          size: 16,
+                          color: AppTheme.muted,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Divider(height: 1, color: AppTheme.borderSubtle),
+              Flexible(
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  physics: const BouncingScrollPhysics(),
+                  padding: EdgeInsets.fromLTRB(16, 12, 16, bottomInset + 20),
+                  itemCount: sources.length,
+                  separatorBuilder: (_, __) => const SizedBox(height: 8),
+                  itemBuilder: (_, idx) {
+                    final src = sources[idx];
+                    final copyValue = src.url ?? src.title;
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onTap: () {
+                        HapticFeedback.lightImpact();
+                        Clipboard.setData(ClipboardData(text: copyValue));
+                        Navigator.of(sheetCtx).pop();
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              src.url != null
+                                  ? 'URL sumber disalin ke clipboard'
+                                  : 'Referensi disalin ke clipboard',
                             ),
-                            const SizedBox(width: 5),
-                            Flexible(
+                            duration: const Duration(seconds: 2),
+                            behavior: SnackBarBehavior.floating,
+                          ),
+                        );
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 14, vertical: 12),
+                        decoration: BoxDecoration(
+                          color: AppTheme.bg,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: AppTheme.borderSubtle),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 28,
+                              height: 28,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: AppTheme.accent.withOpacity(0.14),
+                              ),
                               child: Text(
-                                m.engine == 'ai'
-                                    ? 'Dijawab oleh AI Online'
-                                    : 'Sumber: Dataset Lokal AlergiQ',
+                                '${idx + 1}',
                                 style: TextStyle(
-                                  color: m.engine == 'ai'
-                                      ? AppTheme.accent
-                                      : AppTheme.success,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
+                                  color: AppTheme.accent,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    src.title,
+                                    style: TextStyle(
+                                      color: AppTheme.text,
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600,
+                                      height: 1.35,
+                                    ),
+                                  ),
+                                  if (src.subtitle != null) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      src.subtitle!,
+                                      style: TextStyle(
+                                        color: AppTheme.muted,
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                  ],
+                                  if (src.url != null) ...[
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      src.url!,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: AppTheme.accent,
+                                        fontSize: 11.5,
+                                        decoration: TextDecoration.underline,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Icon(
+                              Icons.copy_rounded,
+                              size: 15,
+                              color: AppTheme.muted,
+                            ),
                           ],
                         ),
-                        if (m.sources.isNotEmpty) ...[
-                          const SizedBox(height: 4),
-                          Text(
-                            m.sources.join(' · '),
-                            style: TextStyle(
-                              color: AppTheme.muted,
-                              fontSize: 11,
-                              height: 1.35,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                ],
-              ],
-            ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
         );
       },
+    );
+  }
+
+  Widget _buildMessageList(double screenW) {
+    return Stack(
+      children: [
+        ListView.builder(
+          controller: _scroll,
+          physics: const BouncingScrollPhysics(),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+          itemCount: _msgs.length + (_loading ? 1 : 0),
+          itemBuilder: (context, i) {
+            if (i == _msgs.length) {
+              return const Align(
+                alignment: Alignment.centerLeft,
+                child: _TypingBubble(),
+              );
+            }
+            final m = _msgs[i];
+            final maxW =
+                (m.user ? screenW * 0.78 : screenW * 0.88).clamp(220.0, 560.0);
+            return Align(
+              alignment: m.user ? Alignment.centerRight : Alignment.centerLeft,
+              child: Container(
+                margin: const EdgeInsets.only(bottom: 16),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                constraints: BoxConstraints(maxWidth: maxW),
+                decoration: BoxDecoration(
+                  color: m.user ? AppTheme.bubble : AppTheme.surface,
+                  border: Border.all(
+                    color: m.user
+                        ? AppTheme.accent.withOpacity(.28)
+                        : AppTheme.borderSubtle,
+                  ),
+                  borderRadius: BorderRadius.only(
+                    topLeft: const Radius.circular(18),
+                    topRight: const Radius.circular(18),
+                    bottomLeft: Radius.circular(m.user ? 18 : 4),
+                    bottomRight: Radius.circular(m.user ? 4 : 18),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _buildFormattedBody(m.text, m.user),
+                    if (!m.user && m.engine != null) ...[
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.only(top: 8),
+                        decoration: BoxDecoration(
+                          border: Border(
+                            top: BorderSide(color: AppTheme.borderSubtle),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(
+                                  m.engine == 'ai'
+                                      ? Icons.auto_awesome
+                                      : Icons.menu_book_outlined,
+                                  size: 13,
+                                  color: m.engine == 'ai'
+                                      ? AppTheme.accent
+                                      : AppTheme.success,
+                                ),
+                                const SizedBox(width: 5),
+                                Flexible(
+                                  child: Text(
+                                    m.engine == 'ai'
+                                        ? 'Dijawab oleh AI Online'
+                                        : 'Sumber: Dataset Lokal AlergiQ',
+                                    style: TextStyle(
+                                      color: m.engine == 'ai'
+                                          ? AppTheme.accent
+                                          : AppTheme.success,
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (m.sources.isNotEmpty) ...[
+                              const SizedBox(height: 8),
+                              GestureDetector(
+                                onTap: () => _showSourcesSheet(m.sources),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: AppTheme.accent.withOpacity(0.10),
+                                    borderRadius: BorderRadius.circular(999),
+                                    border: Border.all(
+                                      color: AppTheme.accent.withOpacity(0.28),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'cc · ${m.sources.length} sumber',
+                                        style: TextStyle(
+                                          color: AppTheme.accent,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: 14,
+                                        color: AppTheme.accent,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+        Positioned(
+          right: 16,
+          bottom: 14,
+          child: IgnorePointer(
+            ignoring: !_showScrollToBottom,
+            child: AnimatedScale(
+              scale: _showScrollToBottom ? 1.0 : 0.75,
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
+              child: AnimatedOpacity(
+                opacity: _showScrollToBottom ? 1.0 : 0.0,
+                duration: const Duration(milliseconds: 180),
+                child: GestureDetector(
+                  onTap: () {
+                    HapticFeedback.lightImpact();
+                    _scrollDown();
+                  },
+                  child: Container(
+                    width: 40,
+                    height: 40,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: AppTheme.surface,
+                      border: Border.all(color: AppTheme.borderSubtle),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppTheme.floatingShadow,
+                          blurRadius: 12,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      size: 22,
+                      color: AppTheme.text,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -577,7 +877,7 @@ class _ChatScreenState extends State<ChatScreen>
         _msgs.add(_Msg(
           user: false,
           text: item.answer!,
-          sources: const ['FAQ Instan Backoffice'],
+          sources: const [_SourceRef(title: 'FAQ Instan Backoffice')],
           engine: 'dataset',
         ));
       });
@@ -602,6 +902,7 @@ class _ChatScreenState extends State<ChatScreen>
                 height: 34,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
+                  physics: const BouncingScrollPhysics(),
                   itemCount: _starterPrompts.length,
                   separatorBuilder: (_, __) => const SizedBox(width: 8),
                   itemBuilder: (_, i) {
@@ -736,63 +1037,16 @@ class _ChatScreenState extends State<ChatScreen>
   }
 }
 
-class _TypingBubble extends StatefulWidget {
+class _TypingBubble extends StatelessWidget {
   const _TypingBubble();
 
   @override
-  State<_TypingBubble> createState() => _TypingBubbleState();
-}
-
-class _TypingBubbleState extends State<_TypingBubble>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _anim = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 900),
-  )..repeat();
-
-  @override
-  void dispose() {
-    _anim.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-      decoration: BoxDecoration(
-        color: AppTheme.surface,
-        border: Border.all(color: AppTheme.borderSubtle),
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(18),
-          topRight: Radius.circular(18),
-          bottomLeft: Radius.circular(4),
-          bottomRight: Radius.circular(18),
-        ),
-      ),
-      child: AnimatedBuilder(
-        animation: _anim,
-        builder: (_, __) {
-          return Row(
-            mainAxisSize: MainAxisSize.min,
-            children: List.generate(3, (index) {
-              final phase = (_anim.value * 3 - index) % 3;
-              final active = phase >= 0 && phase < 1;
-              return Container(
-                margin: const EdgeInsets.symmetric(horizontal: 3),
-                width: 7,
-                height: 7,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: active
-                      ? AppTheme.accent
-                      : AppTheme.muted.withOpacity(.4),
-                ),
-              );
-            }),
-          );
-        },
+    return Padding(
+      padding: const EdgeInsets.only(left: 4, top: 4, bottom: 14),
+      child: CupertinoActivityIndicator(
+        radius: 10,
+        color: AppTheme.muted,
       ),
     );
   }

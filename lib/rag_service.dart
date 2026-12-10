@@ -7,10 +7,14 @@ import 'package:http/http.dart' as http;
 import 'backoffice_ai.dart';
 import 'data_loader.dart';
 
-/// Client AI Chat via gateway backoffice AlergiQ (`BackofficeAi`)
-/// + opsional FastAPI RAG (`--dart-define=RAG_BASE_URL=https://xxx`)
-/// dengan auto-fallback ke OfflineRagEngine.
+/// Client AI Chat via unified AlergiQ Web API (`https://alergiq.vercel.app/api/chat`)
+/// dengan auto-fallback ke `BackofficeAi`, opsional FastAPI RAG, dan `OfflineRagEngine`.
 class RagService {
+  static const String _webChatUrl = String.fromEnvironment(
+    'ALERG_WEB_CHAT_URL',
+    defaultValue: 'https://alergiq.vercel.app/api/chat',
+  );
+
   static const String _baseUrl =
       String.fromEnvironment('RAG_BASE_URL', defaultValue: '');
 
@@ -28,6 +32,7 @@ class RagService {
   Future<RagAnswer> ask(
     String question, {
     String? context,
+    List<Map<String, String>>? history,
     bool forceOffline = false,
   }) async {
     if (forceOffline) {
@@ -38,7 +43,56 @@ class RagService {
         engine: 'dataset',
       );
     }
-    // 1. Coba panggil AI via Vercel /api/chat (cepat ~1-2s, bebas timeout emulator)
+
+    final userPrompt = context != null && context.trim().isNotEmpty
+        ? 'Konteks tambahan: $context\n\nPertanyaan: $question'
+        : question;
+
+    // 1. Primary: Unified AlergiQ Web API (/api/chat)
+    try {
+      final resp = await http
+          .post(
+            Uri.parse(_webChatUrl),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({
+              'message': userPrompt,
+              'history': history ?? const [],
+            }),
+          )
+          .timeout(const Duration(seconds: 25));
+      if (resp.statusCode == 200) {
+        final data = jsonDecode(utf8.decode(resp.bodyBytes));
+        if (data is Map) {
+          final rawAnswer = (data['answer'] ?? '').toString();
+          final cleaned = _cleanSymbols(BackofficeAi.stripReasoning(rawAnswer));
+          if (cleaned.isNotEmpty) {
+            final rawCitations = (data['citations'] as List?) ?? const [];
+            final sources = rawCitations.whereType<Map>().map((c) {
+              final title = (c['title'] ?? '').toString();
+              final meta = (c['meta'] ?? '').toString();
+              return <String, dynamic>{
+                'type': (c['type'] ?? 'citation').toString(),
+                'section': title.isNotEmpty ? title : meta,
+                'title': title,
+                'meta': meta,
+                if (c['url'] != null) 'url': c['url'].toString(),
+                if (c['id'] != null) 'id': c['id'].toString(),
+              };
+            }).toList();
+            return RagAnswer(
+              answer: cleaned,
+              sources: sources,
+              offline: false,
+              engine: 'ai',
+            );
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('RagService $_webChatUrl failed -> fallback BackofficeAi: $e');
+    }
+
+    // 2. Fallback 1: AI via BackofficeAi gateway
     try {
       final kb = await OfflineRagEngine.ask(question);
       final systemPrompt =
@@ -46,9 +100,6 @@ class RagService {
           'Jawab singkat, jelas, terstruktur dalam Bahasa Indonesia, dan utamakan keamanan pasien (arahkan ke IGD bila ada red flags). '
           'ATURAN FORMAT MUTLAK: DILARANG menggunakan simbol Markdown apa pun seperti **, *, #, ---, atau backtick. Gunakan teks polos yang rapi dengan poin bulat (•) bila perlu.\n\n'
           'Referensi Dataset AlergiQ:\n${kb.answer}';
-      final userPrompt = context != null && context.trim().isNotEmpty
-          ? 'Konteks tambahan: $context\n\nPertanyaan: $question'
-          : question;
 
       final reply = await BackofficeAi.complete(
         system: systemPrompt,
@@ -67,7 +118,7 @@ class RagService {
         }
       }
     } catch (e) {
-      debugPrint('RagService /api/chat failed: $e');
+      debugPrint('RagService BackofficeAi failed: $e');
     }
 
     // 2. Opsional FastAPI RAG backend jika RAG_BASE_URL diset

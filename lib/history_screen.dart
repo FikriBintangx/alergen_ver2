@@ -135,6 +135,7 @@ class HistoryScreenState extends State<HistoryScreen>
               ),
               child: TabBar(
                 controller: _tab,
+                onTap: (_) => HapticFeedback.selectionClick(),
                 dividerColor: Colors.transparent,
                 indicatorSize: TabBarIndicatorSize.tab,
                 splashBorderRadius: BorderRadius.circular(10),
@@ -178,19 +179,28 @@ class HistoryScreenState extends State<HistoryScreen>
       ),
       body: _loading
           ? ListView.separated(
+              physics: const BouncingScrollPhysics(
+                parent: AlwaysScrollableScrollPhysics(),
+              ),
               padding: const EdgeInsets.fromLTRB(
                   16, 16, 16, AppTheme.navBarClearance),
               itemCount: 3,
               separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (_, __) => const SkeletonCard(height: 86),
             )
-          : TabBarView(controller: _tab, children: [
+          : TabBarView(
+              controller: _tab,
+              physics: const BouncingScrollPhysics(),
+              children: [
               _results.isEmpty
                   ? const _Empty('Belum ada hasil tersimpan.\n'
                       'Identifikasi alergi dulu, lalu tekan Simpan Hasil.')
                   : RefreshIndicator(
                       onRefresh: refresh,
                       child: ListView.builder(
+                        physics: const BouncingScrollPhysics(
+                          parent: AlwaysScrollableScrollPhysics(),
+                        ),
                         padding: const EdgeInsets.fromLTRB(
                             16, 16, 16, AppTheme.navBarClearance),
                         itemCount: _results.length,
@@ -204,6 +214,9 @@ class HistoryScreenState extends State<HistoryScreen>
                   : RefreshIndicator(
                       onRefresh: refresh,
                       child: ListView.builder(
+                        physics: const BouncingScrollPhysics(
+                          parent: AlwaysScrollableScrollPhysics(),
+                        ),
                         padding: const EdgeInsets.fromLTRB(
                             16, 16, 16, AppTheme.navBarClearance),
                         itemCount: _scans.length,
@@ -214,44 +227,78 @@ class HistoryScreenState extends State<HistoryScreen>
     );
   }
 
-  Future<bool> _confirmDeleteSheet() async {
-    HapticFeedback.heavyImpact();
-    final ok = await showModalBottomSheet<bool>(
+  Future<bool> _confirmDeleteDialog() async {
+    HapticFeedback.selectionClick();
+    final ok = await showDialog<bool>(
       context: context,
-      showDragHandle: true,
-      backgroundColor: AppTheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (ctx) => SafeArea(
+      builder: (ctx) => Dialog(
+        backgroundColor: AppTheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(24),
+          side: BorderSide(color: AppTheme.borderSubtle),
+        ),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+          padding: const EdgeInsets.fromLTRB(22, 22, 22, 18),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text('Hapus riwayat?',
-                  style: TextStyle(
-                      color: AppTheme.text,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w700)),
-              const SizedBox(height: 6),
               Text(
-                'Hasil identifikasi ini akan dihapus permanen dari perangkat.',
-                style: TextStyle(color: AppTheme.muted, fontSize: 13.5),
-              ),
-              const SizedBox(height: 18),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                    backgroundColor: AppTheme.danger,
-                    foregroundColor: Colors.white),
-                onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Hapus Sekarang'),
+                'Hapus Riwayat?',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppTheme.text,
+                  fontSize: 17.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
               const SizedBox(height: 8),
-              OutlinedButton(
-                onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Batal'),
+              Text(
+                'Kamu yakin ingin menghapus riwayat ini?',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: AppTheme.muted,
+                  fontSize: 13.5,
+                  height: 1.45,
+                ),
+              ),
+              const SizedBox(height: 20),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(46),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: () {
+                        HapticFeedback.selectionClick();
+                        Navigator.pop(ctx, false);
+                      },
+                      child: const Text('Batal'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.danger,
+                        foregroundColor: Colors.white,
+                        minimumSize: const Size.fromHeight(46),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      onPressed: () {
+                        HapticFeedback.heavyImpact();
+                        Navigator.pop(ctx, true);
+                      },
+                      child: const Text('Hapus'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -270,7 +317,7 @@ class HistoryScreenState extends State<HistoryScreen>
     return Dismissible(
       key: ValueKey('res_${r['id']}'),
       direction: DismissDirection.endToStart,
-      confirmDismiss: (_) => _confirmDeleteSheet(),
+      confirmDismiss: (_) => _confirmDeleteDialog(),
       onDismissed: (_) async {
         await LocalDb.deleteResult(r['id'] as int);
         refresh();
@@ -328,30 +375,64 @@ class HistoryScreenState extends State<HistoryScreen>
                 ],
               ),
             ),
-            trailing: Wrap(spacing: 4, children: [
-              IconButton(
-                icon: _exportingPdf
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(Icons.picture_as_pdf_outlined,
-                        color: AppTheme.accent),
-                onPressed: _exportingPdf ? null : () => _exportPdf(item),
-                tooltip: 'Export PDF',
-              ),
-              IconButton(
-                icon: Icon(Icons.delete_outline, color: AppTheme.muted),
-                tooltip: 'Hapus',
-                onPressed: () async {
-                  if (await _confirmDeleteSheet()) {
-                    await LocalDb.deleteResult(r['id'] as int);
-                    refresh();
-                  }
-                },
-              ),
-            ]),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 40,
+                      height: 40,
+                    ),
+                    style: IconButton.styleFrom(
+                      shape: const CircleBorder(),
+                    ),
+                    icon: _exportingPdf
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(Icons.picture_as_pdf_outlined,
+                            color: AppTheme.accent, size: 20),
+                    onPressed: _exportingPdf
+                        ? null
+                        : () {
+                            HapticFeedback.selectionClick();
+                            _exportPdf(item);
+                          },
+                    tooltip: 'Export PDF',
+                  ),
+                ),
+                const SizedBox(width: 4),
+                SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints.tightFor(
+                      width: 40,
+                      height: 40,
+                    ),
+                    style: IconButton.styleFrom(
+                      shape: const CircleBorder(),
+                    ),
+                    icon: Icon(Icons.delete_outline,
+                        color: AppTheme.muted, size: 20),
+                    tooltip: 'Hapus',
+                    onPressed: () async {
+                      if (await _confirmDeleteDialog()) {
+                        await LocalDb.deleteResult(r['id'] as int);
+                        refresh();
+                      }
+                    },
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -380,6 +461,7 @@ class HistoryScreenState extends State<HistoryScreen>
         trailing: Icon(Icons.chevron_right, color: AppTheme.muted),
         isThreeLine: true,
         onTap: () {
+          HapticFeedback.selectionClick();
           showModalBottomSheet(
             context: context,
             backgroundColor: AppTheme.surface,
@@ -747,15 +829,36 @@ class SavedResultScreen extends StatelessWidget {
         title: const AnimatedItalicHeader(title: 'Detail Hasil'),
         actions: [
           if (onExportPdf != null)
-            IconButton(
-              icon: Icon(Icons.picture_as_pdf_outlined,
-                  color: AppTheme.accent),
-              tooltip: 'Export PDF',
-              onPressed: onExportPdf,
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: SizedBox(
+                width: 40,
+                height: 40,
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints.tightFor(
+                    width: 40,
+                    height: 40,
+                  ),
+                  style: IconButton.styleFrom(
+                    shape: const CircleBorder(),
+                  ),
+                  icon: Icon(Icons.picture_as_pdf_outlined,
+                      color: AppTheme.accent, size: 20),
+                  tooltip: 'Export PDF',
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    onExportPdf!();
+                  },
+                ),
+              ),
             ),
         ],
       ),
       body: ListView(
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
         padding: const EdgeInsets.all(20),
         children: [
           if (top != null) ...[
