@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T04:41:13.369Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 6533,
+    "prompt": "Riwayat percakapan terakhir:\nPengguna: Apa saja 14 alergen makanan wajib menurut BPOM?\nAlergiQ: Halo! Menurut regulasi BPOM dan standar internasional, terdapat kelompok bahan pangan pemicu alergi yang",
+    "reply": "Halo, turut prihatin mendengar kamu sedang sakit.\n\nBoleh ceritakan lebih detail gejala apa yang sedang kamu rasakan pada kulit atau tubuhmu? \n\nMisalnya:\n• Apakah muncul ruam kemerahan, gatal, bentol, "
+  },
+  {
     "ts": "2026-12-10T04:40:38.034Z",
     "status": "OK",
     "provider": "gemini",
