@@ -1,0 +1,20 @@
+[
+  {
+    "ts": "2026-12-10T05:57:40.775Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 41147,
+    "prompt": "kenapa kulit bentol setelah makan udang?",
+    "reply": "Halo! Bentol pada kulit setelah makan udang umumnya merupakan gejala Alergi Makanan Manifestasi Kulit atau Urtikaria Akut (biduran). \n\nKondisi ini terjadi karena sistem kekebalan tubuh bereaksi berleb"
+  },
+  {
+    "ts": "2026-12-10T05:57:40.775Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 41147,
+    "prompt": "kenapa kulit bentol setelah makan udang?",
+    "reply": "Halo! Bentol pada kulit setelah makan udang umumnya merupakan gejala Alergi Makanan Manifestasi Kulit atau Urtikaria Akut (biduran). \n\nKondisi ini terjadi karena sistem kekebalan tubuh bereaksi berleb"
+  }
+]
