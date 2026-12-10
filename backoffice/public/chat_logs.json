@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T05:59:28.433Z",
+    "status": "FAIL",
+    "provider": "gemini,gemini",
+    "model": "gemini-3.5-flash,gemini-3.8-flash",
+    "latencyMs": 21047,
+    "prompt": "Riwayat percakapan terakhir:\nPengguna: kenapa kulit bentol setelah makan udang?\nAlergiQ: Halo! Bentol pada kulit setelah makan udang umumnya merupakan gejala Alergi Makanan Manifestasi Kulit atau Urti",
+    "error": "gemini/gemini-3.5-flash: timeout | gemini/gemini-omni-1.2-flash: HTTP 429 | gemini/gemini-omni-1.1-flash: HTTP 429 | gemini/gemini-flash-latest: HTTP 503 | gemini/gemini-3.8-flash: HTTP 429 | gemini/gemini-omni-1.2-flash: HTTP 429 | gemini/gemini-omni-1.1-flash: HTTP 429 | gemini/gemini-flash-latest: HTTP 429"
+  },
+  {
     "ts": "2026-12-10T05:58:32.684Z",
     "status": "OK",
     "provider": "gemini",
