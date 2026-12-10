@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T06:56:59.594Z",
+    "status": "FAIL",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 309,
+    "prompt": "Apa saja 14 alergen makanan wajib menurut BPOM?",
+    "error": "gemini/gemini-3.8-flash: HTTP 429 | gemini/gemini-omni-1.2-flash: HTTP 429 | gemini/gemini-omni-1.1-flash: HTTP 429 | gemini/gemini-flash-latest: HTTP 429"
+  },
+  {
     "ts": "2026-12-10T06:53:05.330Z",
     "status": "FAIL",
     "provider": "gemini",
