@@ -12,6 +12,7 @@ import 'package:image_picker/image_picker.dart';
 import 'allergy_detail_screen.dart';
 import 'cat_mascot.dart';
 import 'chat_screen.dart';
+import 'fab_bar.dart';
 import 'history_screen.dart';
 import 'local_db.dart';
 import 'native_ui.dart';
@@ -267,143 +268,23 @@ class _MainNavState extends State<MainNav> {
           );
         }),
       ),
-      bottomNavigationBar: ClipRect(
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-          child: Container(
-            decoration: BoxDecoration(
-              color: AppTheme.isDark
-                  ? const Color(0xCC09090D)
-                  : AppTheme.surface.withValues(alpha: 0.84),
-              border: Border(
-                top: BorderSide(
-                  color: AppTheme.isDark
-                      ? Colors.white.withValues(alpha: 0.12)
-                      : Colors.black.withValues(alpha: 0.08),
-                  width: 1,
-                ),
-              ),
-            ),
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 10, bottom: 10),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AnimatedSwitcher(
-                      duration: const Duration(milliseconds: 180),
-                      child: Text(
-                        navItems[_idx].label,
-                        key: ValueKey(_idx),
-                        style: TextStyle(
-                          color: AppTheme.text,
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          height: 54,
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          decoration: BoxDecoration(
-                            color: AppTheme.isDark
-                                ? Colors.white.withValues(alpha: 0.05)
-                                : Colors.black.withValues(alpha: 0.03),
-                            borderRadius: BorderRadius.circular(999),
-                            border: Border.all(
-                              color: AppTheme.isDark
-                                  ? Colors.white.withValues(alpha: 0.12)
-                                  : Colors.black.withValues(alpha: 0.08),
-                              width: 1,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: List.generate(navItems.length, (i) {
-                              final item = navItems[i];
-                              final selected = _idx == i;
-                              return Semantics(
-                                button: true,
-                                selected: selected,
-                                label: item.label,
-                                child: GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () => _selectTab(i),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                        horizontal: 5),
-                                    child: AnimatedContainer(
-                                      duration:
-                                          const Duration(milliseconds: 220),
-                                      curve: Curves.easeOutCubic,
-                                      width: 44,
-                                      height: 44,
-                                      alignment: Alignment.center,
-                                      decoration: BoxDecoration(
-                                        shape: BoxShape.circle,
-                                        color: selected
-                                            ? AppTheme.accent
-                                                .withValues(alpha: 0.14)
-                                            : Colors.transparent,
-                                      ),
-                                      child: _AnimatedNavIcon(
-                                        icon: item.icon,
-                                        selectedIcon: item.selectedIcon,
-                                        selected: selected,
-                                        tapTick: _tapTicks[i],
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Semantics(
-                          button: true,
-                          label:
-                              AppTheme.isDark ? 'Mode Terang' : 'Mode Gelap',
-                          child: GestureDetector(
-                            onTap: _toggleTheme,
-                            child: AnimatedContainer(
-                              duration: const Duration(milliseconds: 220),
-                              curve: Curves.easeOutCubic,
-                              width: 54,
-                              height: 54,
-                              alignment: Alignment.center,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppTheme.isDark
-                                    ? Colors.white.withValues(alpha: 0.05)
-                                    : Colors.black.withValues(alpha: 0.03),
-                                border: Border.all(
-                                  color: AppTheme.isDark
-                                      ? Colors.white.withValues(alpha: 0.12)
-                                      : Colors.black.withValues(alpha: 0.08),
-                                  width: 1,
-                                ),
-                              ),
-                              child: _AnimatedThemeToggle(
-                                isDark: AppTheme.isDark,
-                                tapTick: _themeTapTick,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
+      bottomNavigationBar: LiquidGlassFabBar(
+        items: navItems
+            .map((e) => FabBarItem(
+                  label: e.label,
+                  icon: e.icon,
+                  selectedIcon: e.selectedIcon,
+                ))
+            .toList(),
+        currentIndex: _idx,
+        onSelect: _selectTab,
+        onFabTap: _toggleTheme,
+        fabLabel: AppTheme.isDark ? 'Mode Terang' : 'Mode Gelap',
+        accentColor: AppTheme.accent,
+        isDark: AppTheme.isDark,
+        fabChild: _AnimatedThemeToggle(
+          isDark: AppTheme.isDark,
+          tapTick: _themeTapTick,
         ),
       ),
     );
