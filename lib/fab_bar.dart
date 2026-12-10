@@ -20,12 +20,12 @@ class FabBarItem {
 }
 
 /// Faithful Flutter implementation of iOS 26 Liquid Glass FabBar
-/// powered by `shaders/liquid_glass_fabbar.frag` (FragmentProgram):
-/// - Offscreen 2D Canvas texture (`ui.Image` at devicePixelRatio)
-/// - `sdRoundedBox` SDF lens with `rAF`/Ticker spring-lag jelly stretch
-/// - Convex magnification + horizontal edge pinch + horizontal RGB chromatic aberration
-/// - Outer bar shrink (`1.0 - 0.035 * u_press`) & specular rim reflection
-/// - Zero full-width background bar + detached 1:1 tinted Liquid Glass FAB
+/// powered by `shaders/liquid_glass_fabbar.frag`:
+/// - Extra canvas padding (`_padX`, `_padY`) so the active glass bubble
+///   protrudes vertically & horizontally ("offside") outside the pill bounds
+/// - Entire frosted pill bar shrinks (`1.0 - 0.065 * u_press`) when pressed
+/// - Convex magnification + horizontal edge pinch + RGB chromatic aberration
+/// - `Ticker` 60–120fps spring-lag jelly stretch + rubber-band edge drag
 class LiquidGlassFabBar extends StatefulWidget {
   final List<FabBarItem> items;
   final int currentIndex;
@@ -54,14 +54,17 @@ class LiquidGlassFabBar extends StatefulWidget {
 
 class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
     with SingleTickerProviderStateMixin {
-  static const double _pillHeight = 60;
+  static const double _pillHeight = 58;
   static const double _pillPad = 5;
-  static const double _fabSize = 58;
+  static const double _padX = 14;
+  static const double _padY = 12;
+  static const double _canvasHeight = _pillHeight + (_padY * 2);
+  static const double _fabSize = 56;
 
   ui.FragmentProgram? _program;
   ui.FragmentShader? _shader;
   ui.Image? _texImage;
-  double _texWidth = 0;
+  double _texPillWidth = 0;
   double _texDpr = 0;
   int _texActiveIdx = -1;
   bool? _texIsDark;
@@ -74,7 +77,7 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
   double _press = 0;
   double _targetPress = 0;
   double _stretch = 0;
-  double _barWidth = 0;
+  double _pillWidth = 0;
   bool _isDragging = false;
   bool _fabPressed = false;
   int? _hoverIdx;
@@ -95,9 +98,7 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
         _program = prog;
         _shader = prog.fragmentShader();
       });
-    } catch (_) {
-      // Graceful fallback handled in build if shader cannot load
-    }
+    } catch (_) {}
   }
 
   @override
@@ -121,19 +122,19 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
     super.dispose();
   }
 
-  double _centerXForIndex(int idx, double width) {
-    if (width <= 0 || widget.items.isEmpty) return 0;
-    final innerW = width - (_pillPad * 2);
+  double _centerXForIndex(int idx, double pillW) {
+    if (pillW <= 0 || widget.items.isEmpty) return _padX;
+    final innerW = pillW - (_pillPad * 2);
     final slotW = innerW / widget.items.length;
-    return _pillPad + (idx + 0.5) * slotW;
+    return _padX + _pillPad + (idx + 0.5) * slotW;
   }
 
   void _syncTargetToIndex(int idx, {bool withPulse = false}) {
-    if (_barWidth <= 0) return;
-    _targetX = _centerXForIndex(idx, _barWidth);
+    if (_pillWidth <= 0) return;
+    _targetX = _centerXForIndex(idx, _pillWidth);
     if (withPulse) {
-      _targetPress = 0.85;
-      Future.delayed(const Duration(milliseconds: 170), () {
+      _targetPress = 1.0;
+      Future.delayed(const Duration(milliseconds: 210), () {
         if (mounted && !_isDragging) {
           _targetPress = 0.0;
           _ensureTicking();
@@ -171,11 +172,11 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
   }
 
   void _scheduleTextureRebuild() {
-    if (_barWidth <= 0) return;
+    if (_pillWidth <= 0) return;
     final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
     final activeIdx = _hoverIdx ?? widget.currentIndex;
     if (_texImage != null &&
-        (_texWidth - _barWidth).abs() < 0.5 &&
+        (_texPillWidth - _pillWidth).abs() < 0.5 &&
         (_texDpr - dpr).abs() < 0.05 &&
         _texActiveIdx == activeIdx &&
         _texIsDark == widget.isDark &&
@@ -185,7 +186,7 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
     if (_buildingTexture) return;
     _buildingTexture = true;
 
-    _rasterizePillTexture(_barWidth, dpr, activeIdx).then((img) {
+    _rasterizePillTexture(_pillWidth, dpr, activeIdx).then((img) {
       _buildingTexture = false;
       if (!mounted) {
         img.dispose();
@@ -194,7 +195,7 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
       final old = _texImage;
       setState(() {
         _texImage = img;
-        _texWidth = _barWidth;
+        _texPillWidth = _pillWidth;
         _texDpr = dpr;
         _texActiveIdx = activeIdx;
         _texIsDark = widget.isDark;
@@ -207,9 +208,10 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
   }
 
   Future<ui.Image> _rasterizePillTexture(
-      double width, double dpr, int activeIdx) async {
-    final physW = math.max(1, (width * dpr).round());
-    final physH = math.max(1, (_pillHeight * dpr).round());
+      double pillW, double dpr, int activeIdx) async {
+    final canvasW = pillW + (_padX * 2);
+    final physW = math.max(1, (canvasW * dpr).round());
+    final physH = math.max(1, (_canvasHeight * dpr).round());
 
     final recorder = ui.PictureRecorder();
     final canvas = Canvas(recorder);
@@ -217,46 +219,46 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
 
     final isDark = widget.isDark;
     final accent = widget.accentColor;
-    final pillRect = Rect.fromLTWH(0, 0, width, _pillHeight);
+    final pillRect = Rect.fromLTWH(_padX, _padY, pillW, _pillHeight);
     final pillRRect = RRect.fromRectAndRadius(
       pillRect,
       const Radius.circular(_pillHeight / 2),
     );
 
-    // Translucent glass pill body (alpha < 1 so BackdropFilter shows through)
+    // Translucent glass pill body inside padded canvas (outside stays transparent)
     final fillPaint = Paint()
       ..shader = ui.Gradient.linear(
-        const Offset(0, 0),
-        const Offset(0, _pillHeight),
+        const Offset(0, _padY),
+        const Offset(0, _padY + _pillHeight),
         [
-          isDark ? const Color(0xBD1D1F2C) : const Color(0xDBFFFFFF),
-          isDark ? const Color(0xAD11121B) : const Color(0xC2F4F5F9),
+          isDark ? const Color(0xCC1C1E2B) : const Color(0xE0FFFFFF),
+          isDark ? const Color(0xBD12131C) : const Color(0xCCF3F4F8),
         ],
       );
     canvas.drawRRect(pillRRect, fillPaint);
 
-    // Crisp inner glass rim border
+    // Subtle crisp glass outline
     final rimPaint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.0
       ..color = isDark
           ? Colors.white.withValues(alpha: 0.14)
-          : Colors.white.withValues(alpha: 0.85);
+          : Colors.black.withValues(alpha: 0.06);
     canvas.drawRRect(pillRRect.deflate(0.5), rimPaint);
 
-    // Draw vector icons and labels for each tab
+    // Draw crisp vector icons and labels inside the pill rect
     final count = widget.items.length;
-    final innerW = width - (_pillPad * 2);
+    final innerW = pillW - (_pillPad * 2);
     final slotW = innerW / count;
     final inactiveColor = isDark
-        ? Colors.white.withValues(alpha: 0.62)
+        ? Colors.white.withValues(alpha: 0.65)
         : const Color(0xFF5A566B);
 
     for (var i = 0; i < count; i++) {
       final item = widget.items[i];
       final selected = i == activeIdx;
       final color = selected ? accent : inactiveColor;
-      final cx = _pillPad + (i + 0.5) * slotW;
+      final cx = _padX + _pillPad + (i + 0.5) * slotW;
 
       final iconData = selected ? item.selectedIcon : item.icon;
       final iconPainter = TextPainter(
@@ -271,7 +273,7 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
         ),
         textDirection: TextDirection.ltr,
       )..layout();
-      iconPainter.paint(canvas, Offset(cx - iconPainter.width / 2, 11));
+      iconPainter.paint(canvas, Offset(cx - iconPainter.width / 2, _padY + 10));
 
       final labelPainter = TextPainter(
         text: TextSpan(
@@ -286,7 +288,8 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
         textDirection: TextDirection.ltr,
         maxLines: 1,
       )..layout(maxWidth: slotW - 4);
-      labelPainter.paint(canvas, Offset(cx - labelPainter.width / 2, 35));
+      labelPainter.paint(
+          canvas, Offset(cx - labelPainter.width / 2, _padY + 34));
     }
 
     final picture = recorder.endRecording();
@@ -295,28 +298,28 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
     return image;
   }
 
-  double _applyRubberBand(double x, double width) {
-    final minX = _centerXForIndex(0, width);
-    final maxX = _centerXForIndex(widget.items.length - 1, width);
-    if (x < minX) return minX + (x - minX) * 0.28;
-    if (x > maxX) return maxX + (x - maxX) * 0.28;
-    return x;
+  double _applyRubberBand(double rawCanvasX, double pillW) {
+    final minX = _centerXForIndex(0, pillW);
+    final maxX = _centerXForIndex(widget.items.length - 1, pillW);
+    if (rawCanvasX < minX) return minX + (rawCanvasX - minX) * 0.34;
+    if (rawCanvasX > maxX) return maxX + (rawCanvasX - maxX) * 0.34;
+    return rawCanvasX;
   }
 
-  int _indexAtX(double x, double width) {
-    final innerW = width - (_pillPad * 2);
+  int _indexAtCanvasX(double canvasX, double pillW) {
+    final innerW = pillW - (_pillPad * 2);
     if (innerW <= 0) return widget.currentIndex;
-    final rel = (x - _pillPad).clamp(0.0, innerW - 0.1);
+    final rel = (canvasX - _padX - _pillPad).clamp(0.0, innerW - 0.1);
     return (rel / (innerW / widget.items.length))
         .floor()
         .clamp(0, widget.items.length - 1);
   }
 
-  void _onPointerDown(double localX, double width) {
+  void _onPointerDown(double localCanvasX, double pillW) {
     _isDragging = true;
     _targetPress = 1.0;
-    _targetX = _applyRubberBand(localX, width);
-    final idx = _indexAtX(localX, width);
+    _targetX = _applyRubberBand(localCanvasX, pillW);
+    final idx = _indexAtCanvasX(localCanvasX, pillW);
     if (idx != _hoverIdx) {
       _hoverIdx = idx;
       _scheduleTextureRebuild();
@@ -324,10 +327,10 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
     _ensureTicking();
   }
 
-  void _onPointerMove(double localX, double width) {
+  void _onPointerMove(double localCanvasX, double pillW) {
     if (!_isDragging) return;
-    _targetX = _applyRubberBand(localX, width);
-    final idx = _indexAtX(localX, width);
+    _targetX = _applyRubberBand(localCanvasX, pillW);
+    final idx = _indexAtCanvasX(localCanvasX, pillW);
     if (idx != _hoverIdx) {
       AppHaptics.selection();
       _hoverIdx = idx;
@@ -337,13 +340,13 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
     _ensureTicking();
   }
 
-  void _onPointerUp(double localX, double width) {
+  void _onPointerUp(double localCanvasX, double pillW) {
     if (!_isDragging) return;
     _isDragging = false;
-    final idx = _indexAtX(localX, width);
+    final idx = _indexAtCanvasX(localCanvasX, pillW);
     _hoverIdx = null;
     _targetPress = 0.0;
-    _targetX = _centerXForIndex(idx, width);
+    _targetX = _centerXForIndex(idx, pillW);
     if (idx != widget.currentIndex) {
       AppHaptics.selection();
       widget.onSelect(idx);
@@ -366,28 +369,32 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
         ? accent.withValues(alpha: 0.36)
         : Colors.black.withValues(alpha: 0.06);
 
+    final shrinkScale = 1.0 - (0.065 * _press);
+
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+        padding: const EdgeInsets.fromLTRB(6, 0, 14, 2),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Main WebGL2/GLSL Liquid Glass Tab Bar Pill
+            // Padded WebGL/GLSL Liquid Glass Tab Bar (allows offside lens & outer bar shrink)
             Flexible(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 296),
+                constraints: const BoxConstraints(maxWidth: 292 + (_padX * 2)),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
-                    final totalW = constraints.maxWidth;
-                    if ((_barWidth - totalW).abs() > 0.5) {
-                      _barWidth = totalW;
+                    final canvasW = constraints.maxWidth;
+                    final pillW = math.max(120.0, canvasW - (_padX * 2));
+
+                    if ((_pillWidth - pillW).abs() > 0.5) {
+                      _pillWidth = pillW;
                       if (_currentX == 0) {
-                        _currentX = _centerXForIndex(widget.currentIndex, totalW);
+                        _currentX = _centerXForIndex(widget.currentIndex, pillW);
                         _targetX = _currentX;
                       } else {
                         _targetX = _centerXForIndex(
-                            _hoverIdx ?? widget.currentIndex, totalW);
+                            _hoverIdx ?? widget.currentIndex, pillW);
                       }
                       WidgetsBinding.instance
                           .addPostFrameCallback((_) => _scheduleTextureRebuild());
@@ -395,61 +402,85 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
 
                     final count = math.max(1, widget.items.length);
                     final baseHalfW =
-                        (totalW - (_pillPad * 2)) / (count * 2.0);
-                    final halfW = baseHalfW + _press * 4.0 + _stretch;
-                    final halfH = 25.0 + _press * 6.5 - _stretch * 0.15;
+                        (pillW - (_pillPad * 2)) / (count * 2.0);
+                    final halfW = baseHalfW + _press * 5.0 + _stretch;
+                    // At press = 1.0: halfH = 36 -> 72px vs shrunken 54px pill (protrudes ~9px offside top & bottom)
+                    final halfH = 24.0 + _press * 12.0 - _stretch * 0.15;
 
-                    return Container(
-                      height: _pillHeight,
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(999),
-                        boxShadow: [
-                          BoxShadow(
-                            color: shadowColor,
-                            blurRadius: 24,
-                            offset: const Offset(0, 8),
-                            spreadRadius: -4,
+                    return SizedBox(
+                      width: canvasW,
+                      height: _canvasHeight,
+                      child: Stack(
+                        clipBehavior: Clip.none,
+                        alignment: Alignment.center,
+                        children: [
+                          // Shrinking frosted BackdropFilter + shadow behind the pill
+                          Transform.scale(
+                            scale: shrinkScale,
+                            child: Container(
+                              width: pillW,
+                              height: _pillHeight,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(999),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: shadowColor,
+                                    blurRadius: 24,
+                                    offset: const Offset(0, 8),
+                                    spreadRadius: -4,
+                                  ),
+                                ],
+                              ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(999),
+                                child: BackdropFilter(
+                                  filter: ui.ImageFilter.blur(
+                                      sigmaX: 24, sigmaY: 24),
+                                  child: const SizedBox.expand(),
+                                ),
+                              ),
+                            ),
                           ),
-                        ],
-                      ),
-                      child: ClipRRect(
-                        borderRadius: BorderRadius.circular(999),
-                        child: BackdropFilter(
-                          filter: ui.ImageFilter.blur(sigmaX: 26, sigmaY: 26),
-                          child: Listener(
+
+                          // Unclipped GLSL Fragment Shader canvas (lens can bulge offside!)
+                          Listener(
                             behavior: HitTestBehavior.opaque,
                             onPointerDown: (e) =>
-                                _onPointerDown(e.localPosition.dx, totalW),
+                                _onPointerDown(e.localPosition.dx, pillW),
                             onPointerMove: (e) =>
-                                _onPointerMove(e.localPosition.dx, totalW),
+                                _onPointerMove(e.localPosition.dx, pillW),
                             onPointerUp: (e) =>
-                                _onPointerUp(e.localPosition.dx, totalW),
+                                _onPointerUp(e.localPosition.dx, pillW),
                             onPointerCancel: (e) =>
-                                _onPointerUp(e.localPosition.dx, totalW),
-                            child: (_program != null && _shader != null && _texImage != null)
+                                _onPointerUp(e.localPosition.dx, pillW),
+                            child: (_program != null &&
+                                    _shader != null &&
+                                    _texImage != null)
                                 ? CustomPaint(
-                                    size: Size(totalW, _pillHeight),
+                                    size: Size(canvasW, _canvasHeight),
                                     painter: _LiquidGlassShaderPainter(
                                       shader: _shader!,
                                       texImage: _texImage!,
-                                      lensCenter:
-                                          Offset(_currentX, _pillHeight * 0.5),
+                                      lensCenter: Offset(
+                                          _currentX, _canvasHeight * 0.5),
                                       lensHalf: Offset(halfW, halfH),
                                       press: _press,
                                       isDark: isDark,
                                     ),
                                   )
-                                : _buildFallbackPill(totalW),
+                                : Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: _padX, vertical: _padY),
+                                    child: _buildFallbackPill(pillW),
+                                  ),
                           ),
-                        ),
+                        ],
                       ),
                     );
                   },
                 ),
               ),
             ),
-
-            const SizedBox(width: 10),
 
             // Detached 1:1 Circular Tinted Liquid Glass FAB
             Semantics(
@@ -464,7 +495,7 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
                   widget.onFabTap();
                 },
                 child: AnimatedScale(
-                  scale: _fabPressed ? 0.92 : 1.0,
+                  scale: _fabPressed ? 0.90 : 1.0,
                   duration: const Duration(milliseconds: 120),
                   curve: Curves.easeOutCubic,
                   child: Container(
@@ -517,15 +548,20 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
     );
   }
 
-  Widget _buildFallbackPill(double totalW) {
+  Widget _buildFallbackPill(double pillW) {
     final isDark = widget.isDark;
     final accent = widget.accentColor;
     final inactiveColor = isDark
-        ? Colors.white.withValues(alpha: 0.62)
+        ? Colors.white.withValues(alpha: 0.65)
         : const Color(0xFF5A566B);
     return Container(
+      width: pillW,
+      height: _pillHeight,
       padding: const EdgeInsets.all(_pillPad),
-      color: isDark ? const Color(0x9E14151F) : const Color(0xB8FFFFFF),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(999),
+        color: isDark ? const Color(0x9E14151F) : const Color(0xB8FFFFFF),
+      ),
       child: Row(
         children: List.generate(widget.items.length, (i) {
           final item = widget.items[i];
@@ -578,8 +614,6 @@ class _LiquidGlassShaderPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Uniform order matches shaders/liquid_glass_fabbar.frag:
-    // 0,1: u_res | 2,3: u_lensCenter | 4,5: u_lensHalf | 6: u_press | 7: u_dark
     shader.setFloat(0, size.width);
     shader.setFloat(1, size.height);
     shader.setFloat(2, lensCenter.dx);
