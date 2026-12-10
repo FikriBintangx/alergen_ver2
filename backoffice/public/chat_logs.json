@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T04:30:06.036Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 6960,
+    "prompt": "Kulit saya gatal, bentol merah menyebar setelah makan udang. Ini kenapa ya?",
+    "reply": "Halo, keluhan yang kamu alami kemungkinan besar merupakan reaksi alergi makanan terhadap makanan laut (seafood/udang), yang bermanifestasi pada kulit sebagai biduran atau urtikaria akut. \n\nGejala ini "
+  },
+  {
     "ts": "2026-12-10T04:30:03.318Z",
     "status": "OK",
     "provider": "gemini",
