@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T04:23:35.679Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 11463,
+    "prompt": "Apakah Fragrance dan Alcohol Denat aman untuk kulit sensitif eksim?",
+    "reply": "Halo! Keduanya sangat tidak disarankan untuk kulit sensitif dan eksim (d"
+  },
+  {
     "ts": "2026-12-10T04:04:28.315Z",
     "status": "OK",
     "provider": "gemini",
