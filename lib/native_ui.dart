@@ -596,7 +596,7 @@ class RichAnswerText extends StatelessWidget {
         (isDark ? const Color(0xFFF3F4F6) : const Color(0xFF111827));
     final mutedText = secondaryColor ??
         (isDark ? const Color(0xFF9CA3AF) : const Color(0xFF4B5563));
-    final accent = accentColor ?? theme.colorScheme.primary;
+    final accent = accentColor ?? primaryText;
     final tagBg = isDark
         ? Colors.white.withValues(alpha: 0.08)
         : const Color(0xFFF3F4F6);

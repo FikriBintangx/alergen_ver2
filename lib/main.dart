@@ -2407,7 +2407,7 @@ class _ResultScreenState extends State<ResultScreen> {
                       Navigator.popUntil(context, (r) => r.isFirst);
                     },
                     icon: const Icon(Icons.refresh, size: 18),
-                    label: const Text('Mulai Lagi'),
+                    label: const Text('Ke Beranda'),
                   ),
                 ),
               ]),

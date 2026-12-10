@@ -31,9 +31,12 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
   String? _llmSummary;
   File? _lastImage;
   bool _busy = false;
+  bool _aiLoading = false;
   bool _kbReady = false;
   bool _aiSummaryFailed = false;
   int _scanToken = 0;
+
+  bool get _hasSufficientOcrText => _rawText.trim().length >= 15;
 
   TextRecognizer _getRecognizer() =>
       _textRecognizer ??= TextRecognizer(script: TextRecognitionScript.latin);
@@ -57,6 +60,7 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
     AppHaptics.selection();
     setState(() {
       _mode = mode;
+      _aiLoading = false;
       if (_rawText.isNotEmpty) {
         _hits = _matcher.match(_rawText, mode: _mode);
         _llmSummary =
@@ -89,6 +93,7 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
     final token = ++_scanToken;
     setState(() {
       _busy = true;
+      _aiLoading = false;
       _hits = [];
       _rawText = '';
       _llmSummary = null;
@@ -132,18 +137,25 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
 
   void _fetchAiSummary(
       List<AllergenHit> hits, String text, ScanMode activeMode, int token) {
-    setState(() => _aiSummaryFailed = false);
+    setState(() {
+      _aiLoading = true;
+      _aiSummaryFailed = false;
+    });
     _askSummary(hits, text, activeMode).then((aiSummary) {
       if (!mounted || token != _scanToken || _mode != activeMode) return;
-      if (aiSummary.isNotEmpty) {
-        setState(() {
+      setState(() {
+        _aiLoading = false;
+        if (aiSummary.isNotEmpty) {
           _llmSummary = aiSummary;
           _aiSummaryFailed = false;
-        });
-      }
+        }
+      });
     }).catchError((_) {
       if (!mounted || token != _scanToken || _mode != activeMode) return;
-      setState(() => _aiSummaryFailed = true);
+      setState(() {
+        _aiLoading = false;
+        _aiSummaryFailed = true;
+      });
     });
   }
 
@@ -656,6 +668,26 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
                     ),
                   ),
                 ],
+                if (_busy || _aiLoading) ...[
+                  const SizedBox(height: 16),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      IosActivitySpinner(size: 20, color: AppTheme.accent),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          'Memindai label & menganalisis...',
+                          style: TextStyle(
+                            color: AppTheme.muted,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
                 if (!_busy && _rawText.isEmpty && _lastImage == null) ...[
                   const SizedBox(height: 24),
                   Container(
@@ -693,18 +725,42 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
                     ),
                   ),
                 ],
-                if (_busy) ...[
-                  const SizedBox(height: 24),
-                  Center(
-                    child: Column(children: [
-                      IosActivitySpinner(size: 26, color: AppTheme.accent),
-                      const SizedBox(height: 10),
-                      Text('Membaca label...',
-                          style: TextStyle(color: AppTheme.muted)),
-                    ]),
+                if (!_busy &&
+                    _lastImage != null &&
+                    !_hasSufficientOcrText &&
+                    _hits.isEmpty) ...[
+                  const SizedBox(height: 16),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surface,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppTheme.borderSubtle, width: 1),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline_rounded,
+                          color: AppTheme.muted,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            'Teks label komposisi tidak terdeteksi — pastikan foto diarahkan ke daftar komposisi (Ingredients) yang jelas.',
+                            style: TextStyle(
+                              color: AppTheme.text,
+                              fontSize: 13,
+                              height: 1.45,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
-                if (_rawText.isNotEmpty && !_busy) ...[
+                if (!_busy && (_hasSufficientOcrText || _hits.isNotEmpty)) ...[
                   const SizedBox(height: 20),
                   _buildRiskMeterBar(),
                 ],
@@ -852,7 +908,7 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
                       ],
                     ),
                   ),
-                ] else if (_rawText.isNotEmpty && !_busy) ...[
+                ] else if (_hasSufficientOcrText && !_busy) ...[
                   const SizedBox(height: 14),
                   Container(
                     padding: const EdgeInsets.all(14),

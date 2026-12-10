@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/cupertino.dart';
@@ -32,11 +33,13 @@ class _Msg {
   final String text;
   final List<_SourceRef> sources;
   final String? engine; // 'ai' | 'dataset'
+  final bool animate;
   _Msg({
     required this.user,
     required this.text,
     this.sources = const [],
     this.engine,
+    this.animate = false,
   });
 }
 
@@ -251,6 +254,7 @@ class _ChatScreenState extends State<ChatScreen>
           text: ans.answer,
           engine: ans.engine,
           sources: parsedSources,
+          animate: true,
         ));
       });
     } catch (_) {
@@ -260,6 +264,7 @@ class _ChatScreenState extends State<ChatScreen>
           user: false,
           text: 'Maaf, gagal memproses pertanyaan. Coba lagi sebentar ya.',
           engine: 'dataset',
+          animate: true,
         ));
       });
     } finally {
@@ -394,10 +399,10 @@ class _ChatScreenState extends State<ChatScreen>
     );
   }
 
-  Widget _buildFormattedBody(String text, bool isUser) {
-    if (isUser) {
+  Widget _buildFormattedBody(_Msg msg, int msgIdx) {
+    if (msg.user) {
       return Text(
-        text,
+        msg.text,
         style: TextStyle(
           color: AppTheme.text,
           fontSize: 14,
@@ -407,12 +412,10 @@ class _ChatScreenState extends State<ChatScreen>
       );
     }
 
-    return RichAnswerText(
-      text: text,
-      textColor: AppTheme.text,
-      secondaryColor: AppTheme.muted,
-      accentColor: AppTheme.accent,
-      fontSize: 13.8,
+    return _TypewriterRichAnswer(
+      key: ValueKey('ans_$msgIdx'),
+      text: msg.text,
+      animate: msg.animate,
     );
   }
 
@@ -1043,7 +1046,7 @@ class _ChatScreenState extends State<ChatScreen>
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildFormattedBody(m.text, m.user),
+                      _buildFormattedBody(m, msgIdx),
                     if (!m.user && m.engine != null) ...[
                       const SizedBox(height: 14),
                       Container(
@@ -1190,6 +1193,7 @@ class _ChatScreenState extends State<ChatScreen>
           text: item.answer!,
           sources: const [_SourceRef(title: 'FAQ Instan Backoffice')],
           engine: 'dataset',
+          animate: true,
         ));
       });
       LocalDb.saveChatMessage('user', item.prompt);
@@ -1354,6 +1358,92 @@ class _ChatScreenState extends State<ChatScreen>
           ],
         ),
       ),
+    );
+  }
+}
+
+class _TypewriterRichAnswer extends StatefulWidget {
+  final String text;
+  final bool animate;
+
+  const _TypewriterRichAnswer({
+    super.key,
+    required this.text,
+    required this.animate,
+  });
+
+  @override
+  State<_TypewriterRichAnswer> createState() => _TypewriterRichAnswerState();
+}
+
+class _TypewriterRichAnswerState extends State<_TypewriterRichAnswer> {
+  Timer? _timer;
+  int _visibleChars = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.animate || widget.text.isEmpty) {
+      _visibleChars = widget.text.length;
+    } else {
+      _startReveal();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _TypewriterRichAnswer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.text != widget.text) {
+      _timer?.cancel();
+      if (!widget.animate || widget.text.isEmpty) {
+        _visibleChars = widget.text.length;
+      } else {
+        _visibleChars = 0;
+        _startReveal();
+      }
+    }
+  }
+
+  void _startReveal() {
+    final total = widget.text.length;
+    // 4-6 chars per 16ms tick for typical replies; scales up smoothly for long replies (~0.8-2.5s).
+    final step = (total / 140).ceil().clamp(4, 14);
+    _timer = Timer.periodic(const Duration(milliseconds: 16), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      var next = _visibleChars + step;
+      if (next >= total) {
+        next = total;
+        timer.cancel();
+      } else if (next > 0) {
+        final cu = widget.text.codeUnitAt(next - 1);
+        if (cu >= 0xD800 && cu <= 0xDBFF && next < total) {
+          next++;
+        }
+      }
+      setState(() => _visibleChars = next);
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = _visibleChars >= widget.text.length
+        ? widget.text
+        : widget.text.substring(0, _visibleChars);
+    return RichAnswerText(
+      text: shown,
+      textColor: AppTheme.text,
+      secondaryColor: AppTheme.muted,
+      accentColor: AppTheme.text,
+      fontSize: 13.8,
     );
   }
 }
