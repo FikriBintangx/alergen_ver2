@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T10:42:56.474Z",
+    "status": "FAIL",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 2322,
+    "prompt": "Analisis data pasien berikut dan hasilkan kemungkinan jenis alergi dalam format JSON MURNI (tanpa markdown, tanpa penjelasan di luar JSON).\n\nDATA PASIEN:\n- Gejala: Gatal, Hidung tersumbat, Mual / munt",
+    "error": "gemini/gemini-3.8-flash: HTTP 503 | gemini/gemini-omni-1.2-flash: HTTP 429 | gemini/gemini-omni-1.1-flash: HTTP 429 | gemini/gemini-flash-latest: HTTP 503"
+  },
+  {
     "ts": "2026-12-10T10:42:53.287Z",
     "status": "FAIL",
     "provider": "gemini",
