@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T06:53:05.330Z",
+    "status": "FAIL",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 343,
+    "prompt": "Hasil OCR label produk makanan (alergen BPOM / pemicu makanan) mendeteksi bahan berikut: Kacang Tanah (Kacang Tanah (BPOM #5)), Biji-bijian mengandung gluten (gandum, barley, rye, oat, spelt) (Alergen",
+    "error": "gemini/gemini-3.8-flash: HTTP 429 | gemini/gemini-omni-1.2-flash: HTTP 429 | gemini/gemini-omni-1.1-flash: HTTP 429 | gemini/gemini-flash-latest: HTTP 429"
+  },
+  {
     "ts": "2026-12-10T06:43:40.705Z",
     "status": "FAIL",
     "provider": "gemini",
