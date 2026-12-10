@@ -26,3 +26,5 @@ flutter:
   uses-material-design: true
   assets:
     - assets/data/
+  shaders:
+    - shaders/liquid_glass_fabbar.frag
