@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T05:09:11.708Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 74356,
+    "prompt": "Riwayat percakapan terakhir:\nPengguna: Apa saja 14 alergen makanan wajib menurut BPOM?\nAlergiQ: Berdasarkan Dataset AlergiQ & Literatur Medis:\n\n• Alergi Makanan Manifestasi Kulit (Penyakit Kulit & Ale",
+    "reply": "Halo, bila kamu merasa gatal-gatal setelah mengonsumsi makanan tertentu, bisa jadi itu tanda reaksi alergi seperti biduran (urtikaria akut) atau kekambuhan eksim.\n\nBeberapa langkah awal yang bisa dila"
+  },
+  {
     "ts": "2026-12-10T05:08:27.868Z",
     "status": "OK",
     "provider": "gemini",
