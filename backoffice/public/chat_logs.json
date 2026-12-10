@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T04:04:28.315Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 24813,
+    "prompt": "Apa saja tanda bahaya darurat (red flags) alergi yang harus langsung ke IGD?",
+    "reply": "Halo, kenali tanda bahaya darurat (red flags) alergi yang memerlukan penanganan medis segera ke Instalasi Gawat Darurat (IGD) terdekat:\n\nTanda Bahaya Jalan Napas dan Pernapasan:\n• Sesak napas berat, n"
+  },
+  {
     "ts": "2026-12-10T04:04:01.884Z",
     "status": "OK",
     "provider": "gemini",
