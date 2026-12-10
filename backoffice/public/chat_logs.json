@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T05:58:32.684Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-flash-latest",
+    "latencyMs": 12370,
+    "prompt": "kenapa kulit bentol setelah makan udang?",
+    "reply": "Kulit bentol-bentol dan gatal setelah makan udang umumnya merupakan gejala dari **alergi makanan**, khususnya alergi makanan laut (*seafood*). Kondisi ini dalam istilah medis sering disebut sebagai **"
+  },
+  {
     "ts": "2026-12-10T05:57:40.775Z",
     "status": "OK",
     "provider": "gemini",
