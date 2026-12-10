@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T04:04:01.884Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 18113,
+    "prompt": "Kulit saya gatal, bentol merah menyebar setelah makan udang. Ini kenapa ya?",
+    "reply": "Halo, kondisi yang Anda alami kemungkinan besar adalah Urtikaria Akut atau bid"
+  },
+  {
     "ts": "2026-12-10T04:03:15.872Z",
     "status": "OK",
     "provider": "gemini",
