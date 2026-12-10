@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T12:21:27.614Z",
+    "status": "FAIL",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 420,
+    "prompt": "Apakah Fragrance dan Alcohol Denat aman untuk kulit sensitif eksim?",
+    "error": "gemini/gemini-3.8-flash: HTTP 429 | gemini/gemini-omni-1.2-flash: HTTP 429 | gemini/gemini-omni-1.1-flash: HTTP 429 | gemini/gemini-flash-latest: HTTP 429"
+  },
+  {
     "ts": "2026-12-10T11:42:04.084Z",
     "status": "FAIL",
     "provider": "gemini",
