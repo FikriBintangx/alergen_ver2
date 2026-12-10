@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T05:10:04.498Z",
+    "status": "FAIL",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 501,
+    "prompt": "apa itu biduran? 1 kalimat",
+    "error": "gemini/gemini-3.8-flash: HTTP 429 | gemini/gemini-2.5-flash: HTTP 404 | gemini/gemini-2.5-flash-lite: HTTP 404"
+  },
+  {
     "ts": "2026-12-10T05:09:11.708Z",
     "status": "OK",
     "provider": "gemini",
