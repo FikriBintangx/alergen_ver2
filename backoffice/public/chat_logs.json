@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T05:04:50.951Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 141646,
+    "prompt": "Riwayat percakapan terakhir:\nPengguna: Apa saja 14 alergen makanan wajib menurut BPOM?\nAlergiQ: Berdasarkan Dataset AlergiQ & Literatur Medis:\n\n• Alergi Makanan Manifestasi Kulit (Penyakit Kulit & Ale",
+    "reply": "Iya, betul sekali. Memahami pemicu alergi sangat penting agar kita bisa lebih waspada terhadap makanan yang dikonsumsi sehari-hari.\n\nApakah ada keluhan alergi tertentu pada kulit, pertanyaan seputar m"
+  },
+  {
     "ts": "2026-12-10T05:04:00.467Z",
     "status": "OK",
     "provider": "gemini",
