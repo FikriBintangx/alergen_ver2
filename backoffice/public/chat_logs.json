@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T05:08:27.868Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 144220,
+    "prompt": "apa itu biduran? jawab 1 kalimat",
+    "reply": "Biduran (urtikaria) adalah reaksi kulit berupa bentol-bentol kemerahan yang gatal akibat pelepasan histamin yang dipicu oleh alergi, stres, atau faktor lingkungan."
+  },
+  {
     "ts": "2026-12-10T05:07:46.900Z",
     "status": "FAIL",
     "provider": "gemini",
