@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T06:05:59.678Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.5-flash",
+    "latencyMs": 3783,
+    "prompt": "tangan saya gatal gatal",
+    "reply": "Gatal pada tangan bisa disebabkan oleh beberapa kondisi kulit, salah satu yang cukup sering terjadi adalah Eksim Dishidrotik (Pompholyx) atau Dermatitis Kontak Iritan (DKI).\n\nKondisi yang Mungkin Terj"
+  },
+  {
     "ts": "2026-12-10T05:59:28.433Z",
     "status": "FAIL",
     "provider": "gemini,gemini",
