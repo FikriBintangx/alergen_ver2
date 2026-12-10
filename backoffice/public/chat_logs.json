@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T04:40:38.034Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 8217,
+    "prompt": "Apa saja 14 alergen makanan wajib menurut BPOM?",
+    "reply": "Halo! Menurut regulasi BPOM dan standar internasional, terdapat kelompok bahan pangan pemicu alergi yang wajib dicantumkan pada label kemasan makanan. Berikut adalah 14 bahan yang umum masuk dalam daf"
+  },
+  {
     "ts": "2026-12-10T04:34:25.101Z",
     "status": "OK",
     "provider": "gemini",
