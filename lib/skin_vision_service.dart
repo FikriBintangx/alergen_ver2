@@ -1,10 +1,11 @@
-import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:http/http.dart' as http;
+import 'package:flutter/foundation.dart' show debugPrint;
+
+import 'backoffice_ai.dart';
 
 class VisionPrediction {
   final String diseaseId;
@@ -65,10 +66,9 @@ class SkinVisionResult {
 /// Hybrid Skin Vision Service:
 /// 1. On-device Photo Quality Gate (resolusi, pencahayaan, ketajaman blur).
 /// 2. Pra-pemrosesan gambar otomatis (normalisasi ukuran, auto-kontras/exposure via dart:ui).
-/// 3. Gemini 2.5 Flash Vision (jika API key & koneksi tersedia) + Confidence Filtering (>= 0.35).
-/// 4. Jika offline / tanpa API key, kembalikan ringkasan pra-pemrosesan lokal netral tanpa bias statis.
+/// 3. Vision AI via gateway backoffice AlergiQ (jika koneksi tersedia) + Confidence Filtering (>= 0.35).
+/// 4. Jika offline / AI gagal, kembalikan ringkasan pra-pemrosesan lokal netral tanpa bias statis.
 class SkinVisionService {
-  static const String _geminiKey = String.fromEnvironment('GEMINI_API_KEY');
   static const int _minDimensionPx = 320;
   static const int _minFileBytes = 8 * 1024;
   static const double minConfidenceThreshold = 0.35;
@@ -90,13 +90,12 @@ class SkinVisionService {
     // Pra-pemrosesan gambar otomatis (normalisasi ukuran & koreksi pencahayaan ringan)
     final prep = await _preprocessImage(bytes, quality);
 
-    if (_geminiKey.isNotEmpty) {
-      try {
-        final rawResult = await _analyzeWithGemini(prep.bytes);
-        return _applyConfidenceFilter(rawResult, preprocessed: prep.applied);
-      } catch (_) {
-        // Fallback ke analisis offline bila jaringan gagal
-      }
+    try {
+      final rawResult = await _analyzeWithGemini(prep.bytes);
+      return _applyConfidenceFilter(rawResult, preprocessed: prep.applied);
+    } catch (e) {
+      // Fallback ke analisis offline bila jaringan / AI gagal
+      debugPrint('SkinVision AI gagal -> offline: $e');
     }
     return _analyzeOffline(bytes.length, quality, preprocessed: prep.applied);
   }
@@ -370,7 +369,6 @@ class SkinVisionService {
   }
 
   static Future<SkinVisionResult> _analyzeWithGemini(Uint8List bytes) async {
-    final b64 = base64Encode(bytes);
     final mimeType = detectMimeType(bytes);
     const prompt = '''
 Analisis foto kulit ini untuk skrining awal dermatologi (BUKAN diagnosis medis).
@@ -388,38 +386,21 @@ Jawab HANYA JSON murni tanpa markdown:
 {"summary":"1 kalimat ciri visual (warna, bentuk lesi, sisik/bentol/lenting)","predictions":[{"id":"D04","label":"Urtikaria Akut (Biduran)","confidence":0.78,"notes":"bentol kemerahan menonjol tanpa sisik"}]}
 ''';
 
-    final uri = Uri.parse(
-      'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$_geminiKey',
+    final answer = await BackofficeAi.complete(
+      system:
+          'Kamu adalah asisten skrining visual dermatologi AlergiQ. Jawab HANYA dengan JSON murni tanpa markdown dan tanpa teks lain.',
+      prompt: prompt,
+      imageBytes: bytes,
+      imageMimeType: mimeType,
+      timeout: const Duration(seconds: 35),
     );
-    final resp = await http
-        .post(
-          uri,
-          headers: {'Content-Type': 'application/json'},
-          body: jsonEncode({
-            'contents': [
-              {
-                'parts': [
-                  {'text': prompt},
-                  {
-                    'inline_data': {'mime_type': mimeType, 'data': b64}
-                  }
-                ]
-              }
-            ],
-            'generationConfig': {'temperature': 0.2},
-          }),
-        )
-        .timeout(const Duration(seconds: 10));
-
-    if (resp.statusCode != 200) {
-      throw Exception('Gemini Vision HTTP ${resp.statusCode}');
+    if (answer == null) {
+      throw Exception('Vision AI tidak tersedia');
     }
-    final decoded = jsonDecode(utf8.decode(resp.bodyBytes));
-    var text =
-        decoded['candidates'][0]['content']['parts'][0]['text'] as String? ??
-            '';
-    text = text.replaceAll(RegExp(r'```(json)?'), '').trim();
-    final parsed = jsonDecode(text) as Map<String, dynamic>;
+    final parsed = BackofficeAi.extractJsonObject(answer);
+    if (parsed == null) {
+      throw const FormatException('Vision AI: JSON tidak ditemukan');
+    }
     final preds = ((parsed['predictions'] as List?) ?? [])
         .map((e) => VisionPrediction(
               diseaseId: e['id'] as String? ?? 'D01',

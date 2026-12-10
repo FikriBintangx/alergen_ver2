@@ -1,26 +1,33 @@
 // Vercel Serverless API: POST /api/key-quota
 // Checks remaining quota / credits / rate-limit headers for a given provider API key.
 
-const DEFAULTS = {
-  gemini: 'https://generativelanguage.googleapis.com/v1beta',
-  openai: 'https://api.openai.com/v1',
-  anthropic: 'https://api.anthropic.com/v1',
-  openrouter: 'https://openrouter.ai/api/v1',
-  groq: 'https://api.groq.com/openai/v1',
-  deepseek: 'https://api.deepseek.com/v1',
-};
+const { DEFAULTS, readKeyBank, findStoredKey, isMasked } = require('./_keys');
+const { requireAdmin } = require('./_auth');
 
 module.exports = async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-  if (req.method === 'OPTIONS') return res.status(200).end();
+  res.setHeader('Cache-Control', 'no-store');
   if (req.method !== 'POST') return res.status(405).json({ ok: false, message: 'Method not allowed' });
 
-  const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+  if (!requireAdmin(req, res)) return;
+
+  let body;
+  try {
+    body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+  } catch (_) {
+    return res.status(400).json({ ok: false, message: 'Body JSON tidak valid.' });
+  }
   const provider = String(body.provider || 'gemini').toLowerCase().trim();
   const model = String(body.model || '').trim();
-  const apiKey = String(body.api_key || '').trim();
+  let apiKey = String(body.api_key || '').trim();
+  // Masked / empty key -> test the key already stored server-side for this row id.
+  if ((!apiKey || isMasked(apiKey)) && body.id) {
+    try {
+      apiKey = findStoredKey(await readKeyBank(), body.id);
+    } catch (_) {
+      apiKey = '';
+    }
+  }
+  if (isMasked(apiKey)) apiKey = '';
   const baseUrl = String(body.base_url || DEFAULTS[provider] || '').replace(/\/+$/, '');
 
   if (!apiKey) {
@@ -49,13 +56,28 @@ module.exports = async function handler(req, res) {
 
     if (provider === 'gemini') {
       const target = model || 'gemini-2.5-flash';
-      const r = await fetch(`${baseUrl}/models/${encodeURIComponent(target)}?key=${encodeURIComponent(apiKey)}`);
+      // Real 1-token generate: model metadata GET does not reflect rate limits / quota.
+      const r = await fetch(`${baseUrl}/models/${encodeURIComponent(target)}:generateContent?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: 'ping' }] }],
+          generationConfig: { maxOutputTokens: 1 },
+        }),
+      });
       const latency = Date.now() - t0;
+      const statusText = {
+        400: 'Request ditolak (model tidak mendukung / parameter)',
+        403: 'Key tidak punya akses',
+        404: `Model ${target} tidak tersedia untuk key ini`,
+        429: 'Kuota / rate limit habis (HTTP 429)',
+        503: 'Model sedang overload (HTTP 503)',
+      }[r.status];
       return res.status(200).json({
         ok: r.ok,
         latency_ms: latency,
-        quota: r.ok ? 'Aktif (Kuota dikelola Google AI Studio)' : `HTTP ${r.status}`,
-        detail: r.ok ? `Model ${target} siap` : 'Key invalid / kuota habis',
+        quota: r.ok ? 'Aktif — generate berhasil' : statusText || `HTTP ${r.status}`,
+        detail: r.ok ? `Model ${target} siap dipakai` : statusText || 'Key invalid / kuota habis',
       });
     }
 

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import 'backoffice_ai.dart';
 import 'cat_mascot.dart';
 import 'local_db.dart';
 import 'rag_service.dart';
@@ -84,37 +85,21 @@ class _ChatScreenState extends State<ChatScreen>
   }
 
   Future<void> _checkAiOnline() async {
-    try {
-      final resp = await http
-          .get(Uri.parse(
-              'https://alergiq-backoffice.vercel.app/api/sheets-live?_cb=${DateTime.now().millisecondsSinceEpoch}'))
-          .timeout(const Duration(seconds: 6));
-      if (resp.statusCode != 200) return;
-      final data = jsonDecode(resp.body);
-      final sheets = data is Map ? data['sheets'] : null;
-      final apiTab = sheets is Map ? sheets['8_API_Keys'] : null;
-      final rows = apiTab is Map ? apiTab['rows'] : null;
-      final active = rows is List &&
-          rows.any((r) =>
-              r is List &&
-              r.length > 6 &&
-              r[5].toString().trim().isNotEmpty &&
-              r[6].toString().trim().toLowerCase() == 'active');
-      if (!mounted) return;
-      setState(() => _aiOnline = active);
-      if (active) {
-        _mascotAnim.repeat(reverse: true);
-      } else {
-        _mascotAnim.stop();
-      }
-    } catch (_) {}
+    final active = await BackofficeAi.isAiReady();
+    if (!mounted) return;
+    setState(() => _aiOnline = active);
+    if (active) {
+      _mascotAnim.repeat(reverse: true);
+    } else {
+      _mascotAnim.stop();
+    }
   }
 
   Future<void> _loadFaq() async {
     try {
       final resp = await http
           .get(Uri.parse(
-              'https://alergiq-backoffice.vercel.app/api/faq?_cb=${DateTime.now().millisecondsSinceEpoch}'))
+              '${BackofficeAi.baseUrl}/api/faq?_cb=${DateTime.now().millisecondsSinceEpoch}'))
           .timeout(const Duration(seconds: 6));
       if (resp.statusCode != 200) return;
       final data = jsonDecode(resp.body);

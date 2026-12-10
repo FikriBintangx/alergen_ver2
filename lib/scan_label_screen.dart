@@ -1,14 +1,12 @@
-import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
-import 'package:http/http.dart' as http;
 import 'package:image_picker/image_picker.dart';
 
 import 'allergen_matcher.dart';
-import 'dahl_service.dart';
+import 'backoffice_ai.dart';
 import 'local_db.dart';
 import 'theme.dart';
 
@@ -118,7 +116,7 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
           _busy = false;
         });
       }
-      if (hits.isNotEmpty && DahlService.dahlKey().isNotEmpty) {
+      if (hits.isNotEmpty) {
         final activeMode = _mode;
         _fetchAiSummary(hits, text, activeMode, token);
       }
@@ -169,28 +167,18 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
         'Rangkum dalam 2-3 kalimat Bahasa Indonesia santai: bahan apa yang '
         'perlu diwaspadai dan untuk jenis kulit/alergi siapa produk ini berisiko. '
         'Tanpa markdown, tanpa JSON, jawab polos saja.';
-    final resp = await http
-        .post(
-          Uri.parse('https://inference.dahl.global/v1/chat/completions'),
-          headers: {
-            'Authorization': 'Bearer ${DahlService.dahlKey()}',
-            'Content-Type': 'application/json',
-          },
-          body: jsonEncode({
-            'model': DahlService.dahlModel(),
-            'messages': [
-              {'role': 'user', 'content': prompt}
-            ],
-            'max_tokens': 3000,
-            'temperature': 0.3,
-          }),
-        )
-        .timeout(const Duration(seconds: 90));
-    final data = jsonDecode(resp.body);
-    var c = data['choices'][0]['message']['content'] ?? '';
-    c = c.replaceAll(RegExp(r'<think>.*?</think>', dotAll: true), '');
-    if (c.contains('</think>')) c = c.split('</think>').last;
-    return c.trim();
+    final answer = await BackofficeAi.complete(
+      system:
+          'Kamu adalah asisten keamanan label produk AlergiQ. Jawab singkat dalam '
+          'Bahasa Indonesia, teks polos tanpa markdown, tanpa JSON, tanpa simbol '
+          'seperti ** atau #.',
+      prompt: prompt,
+      timeout: const Duration(seconds: 50),
+    );
+    if (answer == null) {
+      throw Exception('Ringkasan AI tidak tersedia');
+    }
+    return BackofficeAi.stripReasoning(answer);
   }
 
   Color _riskColor(int score) {
@@ -451,8 +439,7 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
                               style: TextStyle(
                                   color: AppTheme.text, fontSize: 13)),
                         ],
-                        if (_aiSummaryFailed &&
-                            DahlService.dahlKey().isNotEmpty) ...[
+                        if (_aiSummaryFailed) ...[
                           const SizedBox(height: 8),
                           TextButton.icon(
                             onPressed: () => _fetchAiSummary(

@@ -1,5 +1,7 @@
 // Vercel Serverless API: GET /api/sheets-live
 // Pulls live real-time data from all 7 tabs of the AlergiQ Google Sheet (no caching).
+const { readKeyBank, maskBank } = require('./_keys');
+
 const SPREADSHEET_ID =
   process.env.ALERG_SHEET_ID || '1N23TQyJFGvwqf0WLE_Nwf0Xw2KGg9F9lveWksO1vGo4';
 
@@ -70,41 +72,6 @@ function parseCsvRows(text) {
   return { headers, rows: dataRows };
 }
 
-async function fetchLiveApiKeysFromRepo() {
-  const ghToken = String(process.env.GITHUB_TOKEN || '').trim();
-  if (ghToken) {
-    const apiUrl = 'https://api.github.com/repos/FikriBintangx/alergen_ver2/contents/backoffice/public/api_keys.json';
-    const resp = await fetch(apiUrl, {
-      cache: 'no-store',
-      headers: {
-        Authorization: `Bearer ${ghToken}`,
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'AlergiQ-Backoffice',
-      },
-    });
-    if (resp.ok) {
-      const meta = await resp.json();
-      if (meta && meta.content) {
-        const data = JSON.parse(Buffer.from(meta.content, 'base64').toString('utf8'));
-        if (data && Array.isArray(data.headers) && Array.isArray(data.rows)) return data;
-      }
-    }
-  }
-  const url = `https://raw.githubusercontent.com/FikriBintangx/alergen_ver2/main/backoffice/public/api_keys.json?_cb=${Date.now()}`;
-  const resp = await fetch(url, { cache: 'no-store' });
-  if (resp.ok) {
-    const data = await resp.json();
-    if (data && Array.isArray(data.headers) && Array.isArray(data.rows)) return data;
-  }
-  if (process.env.ALERGIQ_API_KEYS_JSON) {
-    try {
-      const envData = JSON.parse(process.env.ALERGIQ_API_KEYS_JSON);
-      if (envData && Array.isArray(envData.headers) && Array.isArray(envData.rows)) return envData;
-    } catch (_) {}
-  }
-  return null;
-}
-
 async function fetchLiveTab(tabId) {
   const url = `https://docs.google.com/spreadsheets/d/${SPREADSHEET_ID}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(tabId)}&_cb=${Date.now()}`;
   const resp = await fetch(url, { cache: 'no-store' });
@@ -125,23 +92,19 @@ module.exports = async function handler(req, res) {
   try {
     const settled = await Promise.all(
       TABS.map(async (t) => {
-        try {
-          const data = await fetchLiveTab(t.id);
-          if (t.id === '8_API_Keys') {
-            const repoKeys = await fetchLiveApiKeysFromRepo();
-            if (repoKeys && (repoKeys.rows || []).some(r => String(r[5] || '').trim() !== '')) {
-              return [t.id, repoKeys];
-            }
-            const hasSheetsKeys = data.headers && data.headers.includes('api_key') && (data.rows || []).some(r => String(r[5] || '').trim() !== '');
-            if (hasSheetsKeys) return [t.id, data];
-            if (data.headers && data.headers.includes('api_key')) return [t.id, data];
-            return [t.id, repoKeys || API_KEYS_FALLBACK];
-          }
-          return [t.id, data];
-        } catch (tabErr) {
-          if (t.optional && t.id === '8_API_Keys') {
+        if (t.id === '8_API_Keys') {
+          // Public endpoint: only the masked key bank, never raw keys.
+          try {
+            const bank = maskBank(await readKeyBank());
+            return [t.id, bank.rows.length ? bank : API_KEYS_FALLBACK];
+          } catch (_) {
             return [t.id, API_KEYS_FALLBACK];
           }
+        }
+        try {
+          const data = await fetchLiveTab(t.id);
+          return [t.id, data];
+        } catch (tabErr) {
           throw tabErr;
         }
       })
@@ -165,7 +128,6 @@ module.exports = async function handler(req, res) {
   } catch (err) {
     return res.status(502).json({
       error: 'Gagal sync live dari Google Sheets.',
-      detail: String(err),
     });
   }
 };

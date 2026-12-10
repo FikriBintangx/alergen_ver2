@@ -1,111 +1,60 @@
 // Vercel Serverless API: POST /api/chat & GET /api/chat (logs)
-// Proxies AI chat from Flutter app using live active config in backoffice/public/api_keys.json.
+// Proxies AI chat from the Flutter app & web using the Active configs of the backoffice API key bank.
 
-const fs = require('fs');
-const path = require('path');
+const { DEFAULTS, getActiveConfigs } = require('./_keys');
+const { requireAdmin } = require('./_auth');
 
 const REPO = 'FikriBintangx/alergen_ver2';
-const KEYS_PATH = 'backoffice/public/api_keys.json';
 const LOGS_PATH = 'backoffice/public/chat_logs.json';
 
-const DEFAULTS = {
-  gemini: 'https://generativelanguage.googleapis.com/v1beta',
-  openai: 'https://api.openai.com/v1',
-  anthropic: 'https://api.anthropic.com/v1',
-  openrouter: 'https://openrouter.ai/api/v1',
-  groq: 'https://api.groq.com/openai/v1',
-  deepseek: 'https://api.deepseek.com/v1',
-};
+// Per-attempt timeout so one slow/overloaded model cannot stall the whole request.
+const ATTEMPT_TIMEOUT_MS = Number(process.env.AI_ATTEMPT_TIMEOUT_MS || 20000);
+// Extra Gemini models tried after the configured one (comma separated, must be valid model ids).
+// Optional pin via env; otherwise discovered from the Gemini models list for the key (cached).
+const GEMINI_FALLBACK_MODELS = String(process.env.GEMINI_FALLBACK_MODELS || '')
+  .split(',')
+  .map((s) => s.trim())
+  .filter(Boolean);
+const MAX_GEMINI_ATTEMPTS = 4;
+const discoveredModels = new Map(); // apiKey -> { at, models }
+
+async function discoverGeminiModels(base, apiKey, requestDeadline) {
+  const hit = discoveredModels.get(apiKey);
+  if (hit && Date.now() - hit.at < 10 * 60 * 1000) return hit.models;
+  let models = [];
+  try {
+    const resp = await fetchWithTimeout(`${base}/models?pageSize=200&key=${encodeURIComponent(apiKey)}`, {}, 5000, requestDeadline);
+    if (resp.ok) {
+      const data = await resp.json();
+      models = (data.models || [])
+        .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
+        .map((m) => String(m.name || '').replace(/^models\//, ''))
+        .filter((id) => /flash/.test(id) && !/(image|tts|audio|live|embedding|exp|preview)/.test(id))
+        // newest first, "-lite" after its full sibling
+        .sort((a, b) => {
+          const base = (id) => id.replace(/-lite.*$/, '');
+          return base(b).localeCompare(base(a), undefined, { numeric: true }) || a.length - b.length;
+        });
+    }
+  } catch (_) {}
+  discoveredModels.set(apiKey, { at: Date.now(), models });
+  return models;
+}
 
 // In-memory ring buffer fallback when GITHUB_TOKEN is not set
 const memoryLogs = [];
 
-function parseActiveConfigs(data) {
-  if (!data || !Array.isArray(data.headers) || !Array.isArray(data.rows)) return [];
-  const headers = data.headers.map((h) => String(h).toLowerCase());
-  const iProv = headers.indexOf('provider');
-  const iModel = headers.indexOf('model');
-  const iBase = headers.indexOf('base_url');
-  const iKey = headers.indexOf('api_key');
-  const iStatus = headers.indexOf('status');
-  const iPrio = headers.indexOf('priority');
-  return data.rows
-    .map((r) => ({
-      provider: String(r[iProv] || '').trim().toLowerCase(),
-      model: String(r[iModel] || '').trim(),
-      baseUrl: String(r[iBase] || '').trim().replace(/\/+$/, ''),
-      apiKey: String(r[iKey] || '').trim(),
-      status: String(r[iStatus] || '').trim().toLowerCase(),
-      priority: parseInt(r[iPrio] || '999', 10) || 999,
-    }))
-    .filter((c) => c.status === 'active' && c.apiKey)
-    .sort((a, b) => a.priority - b.priority);
-}
-
-async function getActiveConfigs() {
-  const ghToken = String(process.env.GITHUB_TOKEN || '').trim();
-  if (ghToken) {
-    try {
-      const resp = await fetch(`https://api.github.com/repos/${REPO}/contents/${KEYS_PATH}`, {
-        cache: 'no-store',
-        headers: {
-          Authorization: `Bearer ${ghToken}`,
-          Accept: 'application/vnd.github+json',
-          'User-Agent': 'AlergiQ-Backoffice',
-        },
-      });
-      if (resp.ok) {
-        const meta = await resp.json();
-        if (meta && meta.content) {
-          const data = JSON.parse(Buffer.from(meta.content, 'base64').toString('utf8'));
-          const hasAnyKey = (data?.rows || []).some((r) => String(r[5] || '').trim() !== '');
-          if (hasAnyKey) return parseActiveConfigs(data);
-        }
-      }
-    } catch (_) {}
+// Whole-request budget: stays under the app's 50s client timeout.
+const REQUEST_BUDGET_MS = Number(process.env.AI_REQUEST_BUDGET_MS || 45000);
+async function fetchWithTimeout(url, opts, ms = ATTEMPT_TIMEOUT_MS, requestDeadline = 0) {
+  if (requestDeadline) ms = Math.max(1000, Math.min(ms, requestDeadline - Date.now()));
+  const controller = new AbortController();
+  const t = setTimeout(() => controller.abort(), ms);
+  try {
+    return await fetch(url, { ...opts, signal: controller.signal });
+  } finally {
+    clearTimeout(t);
   }
-
-  try {
-    const rawResp = await fetch(
-      `https://raw.githubusercontent.com/${REPO}/main/${KEYS_PATH}?_cb=${Date.now()}`,
-      { cache: 'no-store' }
-    );
-    if (rawResp.ok) {
-      const data = await rawResp.json();
-      const parsed = parseActiveConfigs(data);
-      if (parsed.length) return parsed;
-    }
-  } catch (_) {}
-
-  try {
-    const localFile = path.join(__dirname, '..', 'public', 'api_keys.json');
-    if (fs.existsSync(localFile)) {
-      const data = JSON.parse(fs.readFileSync(localFile, 'utf8'));
-      const parsed = parseActiveConfigs(data);
-      if (parsed.length) return parsed;
-    }
-  } catch (_) {}
-
-  if (process.env.ALERGIQ_API_KEYS_JSON) {
-    try {
-      const parsed = parseActiveConfigs(JSON.parse(process.env.ALERGIQ_API_KEYS_JSON));
-      if (parsed.length) return parsed;
-    } catch (_) {}
-  }
-
-  try {
-    const sheetsResp = await fetch(
-      `https://alergiq-backoffice.vercel.app/api/sheets-live?_cb=${Date.now()}`,
-      { cache: 'no-store' }
-    );
-    if (sheetsResp.ok) {
-      const sheetsData = await sheetsResp.json();
-      const parsed = parseActiveConfigs(sheetsData?.sheets?.['8_API_Keys']);
-      if (parsed.length) return parsed;
-    }
-  } catch (_) {}
-
-  return [];
 }
 
 async function readLogsFromGitHub() {
@@ -179,6 +128,7 @@ module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   if (req.method === 'GET') {
+    if (!requireAdmin(req, res)) return;
     const { logs } = await readLogsFromGitHub();
     return res.status(200).json({ ok: true, logs });
   }
@@ -186,7 +136,13 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).json({ ok: false, message: 'Method not allowed' });
 
   const startedAt = Date.now();
-  const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+  const requestDeadline = startedAt + REQUEST_BUDGET_MS;
+  let body;
+  try {
+    body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
+  } catch (_) {
+    return res.status(400).json({ ok: false, message: 'Body JSON tidak valid' });
+  }
   const SCOPE_GUARD =
     'BATASAN MUTLAK: Kamu HANYA boleh menjawab pertanyaan seputar alergi, kesehatan kulit, makanan pemicu alergi, bahan skincare (INCI), dan edukasi medis terkait. Jika pertanyaan di luar topik tersebut (seperti koding, matematika, politik, hiburan, sejarah, atau topik umum lainnya), WAJIB jawab PERSIS hanya dengan kalimat: "Maaf itu bukan ranah saya" tanpa tambahan kata atau simbol apa pun.';
   const rawSystem = String(body.system || '').trim();
@@ -198,6 +154,7 @@ module.exports = async function handler(req, res) {
 
   const configs = await getActiveConfigs();
   if (!configs.length) {
+    res.status(200).json({ ok: false, message: 'Tidak ada API key Active' });
     await appendChatLog({
       ts: new Date().toISOString(),
       status: 'FAIL',
@@ -207,23 +164,27 @@ module.exports = async function handler(req, res) {
       prompt: userPrompt.slice(0, 200),
       error: 'Tidak ada API key Active',
     });
-    return res.status(200).json({ ok: false, message: 'Tidak ada API key Active' });
+    return;
   }
 
   const errors = [];
   for (const cfg of configs) {
+    if (Date.now() > requestDeadline - 1500) break;
     try {
       const base = cfg.baseUrl || DEFAULTS[cfg.provider] || '';
       if (cfg.provider === 'gemini') {
-        const modelsToTry = [cfg.model];
-        if (cfg.model !== 'gemini-3.5-flash-lite') modelsToTry.push('gemini-3.5-flash-lite');
+        const discovered = await discoverGeminiModels(base, cfg.apiKey, requestDeadline);
+        const modelsToTry = [...new Set([cfg.model, ...GEMINI_FALLBACK_MODELS, ...discovered])].slice(0, MAX_GEMINI_ATTEMPTS);
         for (const m of modelsToTry) {
+          if (Date.now() > requestDeadline - 1500) break;
           const userParts = [];
           if (imageBase64) {
             userParts.push({ inlineData: { mimeType: imageMimeType, data: imageBase64 } });
           }
           userParts.push({ text: userPrompt || 'Analisis foto kulit/produk ini terkait alergi atau skincare INCI.' });
-          const resp = await fetch(
+          let resp;
+          try {
+            resp = await fetchWithTimeout(
             `${base}/models/${encodeURIComponent(m)}:generateContent?key=${encodeURIComponent(cfg.apiKey)}`,
             {
               method: 'POST',
@@ -236,8 +197,14 @@ module.exports = async function handler(req, res) {
                   thinkingConfig: { thinkingBudget: 0 },
                 },
               }),
-            }
+            },
+            ATTEMPT_TIMEOUT_MS,
+            requestDeadline
           );
+          } catch (err) {
+            errors.push(`${cfg.provider}/${m}: ${err.name === 'AbortError' ? 'timeout' : String(err.message || err)}`);
+            continue;
+          }
           if (!resp.ok) {
             errors.push(`${cfg.provider}/${m}: HTTP ${resp.status}`);
             continue;
@@ -245,6 +212,7 @@ module.exports = async function handler(req, res) {
           const data = await resp.json();
           const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
           if (text.trim()) {
+            res.status(200).json({ ok: true, answer: text.trim(), provider: cfg.provider, model: m });
             await appendChatLog({
               ts: new Date().toISOString(),
               status: 'OK',
@@ -254,11 +222,11 @@ module.exports = async function handler(req, res) {
               prompt: userPrompt.slice(0, 200),
               reply: text.trim().slice(0, 200),
             });
-            return res.status(200).json({ ok: true, answer: text.trim(), provider: cfg.provider, model: m });
+            return;
           }
         }
       } else if (cfg.provider === 'anthropic') {
-        const resp = await fetch(`${base}/messages`, {
+        const resp = await fetchWithTimeout(`${base}/messages`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -271,7 +239,7 @@ module.exports = async function handler(req, res) {
             ...(systemPrompt ? { system: systemPrompt } : {}),
             messages: [{ role: 'user', content: userPrompt }],
           }),
-        });
+        }, ATTEMPT_TIMEOUT_MS, requestDeadline);
         if (!resp.ok) {
           errors.push(`${cfg.provider}/${cfg.model}: HTTP ${resp.status}`);
           continue;
@@ -279,6 +247,7 @@ module.exports = async function handler(req, res) {
         const data = await resp.json();
         const text = data?.content?.[0]?.text || '';
         if (text.trim()) {
+          res.status(200).json({ ok: true, answer: text.trim(), provider: cfg.provider, model: cfg.model });
           await appendChatLog({
             ts: new Date().toISOString(),
             status: 'OK',
@@ -288,10 +257,10 @@ module.exports = async function handler(req, res) {
             prompt: userPrompt.slice(0, 200),
             reply: text.trim().slice(0, 200),
           });
-          return res.status(200).json({ ok: true, answer: text.trim(), provider: cfg.provider, model: cfg.model });
+          return;
         }
       } else {
-        const resp = await fetch(`${base}/chat/completions`, {
+        const resp = await fetchWithTimeout(`${base}/chat/completions`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -304,7 +273,7 @@ module.exports = async function handler(req, res) {
               { role: 'user', content: userPrompt },
             ],
           }),
-        });
+        }, ATTEMPT_TIMEOUT_MS, requestDeadline);
         if (!resp.ok) {
           errors.push(`${cfg.provider}/${cfg.model}: HTTP ${resp.status}`);
           continue;
@@ -312,6 +281,7 @@ module.exports = async function handler(req, res) {
         const data = await resp.json();
         const text = data?.choices?.[0]?.message?.content || '';
         if (text.trim()) {
+          res.status(200).json({ ok: true, answer: text.trim(), provider: cfg.provider, model: cfg.model });
           await appendChatLog({
             ts: new Date().toISOString(),
             status: 'OK',
@@ -321,7 +291,7 @@ module.exports = async function handler(req, res) {
             prompt: userPrompt.slice(0, 200),
             reply: text.trim().slice(0, 200),
           });
-          return res.status(200).json({ ok: true, answer: text.trim(), provider: cfg.provider, model: cfg.model });
+          return;
         }
       }
     } catch (err) {
@@ -329,6 +299,7 @@ module.exports = async function handler(req, res) {
     }
   }
 
+  res.status(200).json({ ok: false, message: 'Semua provider Active gagal merespons' });
   await appendChatLog({
     ts: new Date().toISOString(),
     status: 'FAIL',
@@ -338,5 +309,4 @@ module.exports = async function handler(req, res) {
     prompt: userPrompt.slice(0, 200),
     error: errors.join(' | ') || 'Semua provider Active gagal merespons',
   });
-  return res.status(200).json({ ok: false, message: 'Semua provider Active gagal merespons' });
 };

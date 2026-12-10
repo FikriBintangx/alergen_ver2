@@ -4,21 +4,15 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'backoffice_ai.dart';
 import 'data_loader.dart';
 
-/// Client untuk AI Chat multi-provider (via Google Sheets `8_API_Keys` di backoffice)
+/// Client AI Chat via gateway backoffice AlergiQ (`BackofficeAi`)
 /// + opsional FastAPI RAG (`--dart-define=RAG_BASE_URL=https://xxx`)
 /// dengan auto-fallback ke OfflineRagEngine.
 class RagService {
   static const String _baseUrl =
       String.fromEnvironment('RAG_BASE_URL', defaultValue: '');
-  static const String _backofficeChatUrl =
-      'https://alergiq-backoffice.vercel.app/api/chat';
-  static const String _backofficeLiveUrl =
-      'https://alergiq-backoffice.vercel.app/api/sheets-live';
-
-  static List<_ApiKeyConfig>? _cachedKeys;
-  static DateTime? _keysFetchedAt;
 
   bool get isConfigured => _baseUrl.isNotEmpty;
 
@@ -56,20 +50,16 @@ class RagService {
           ? 'Konteks tambahan: $context\n\nPertanyaan: $question'
           : question;
 
-      final proxyResp = await http
-          .post(Uri.parse(_backofficeChatUrl),
-              headers: {'Content-Type': 'application/json'},
-              body: jsonEncode({
-                'system': systemPrompt,
-                'prompt': userPrompt,
-              }))
-          .timeout(const Duration(seconds: 60));
-      if (proxyResp.statusCode == 200) {
-        final data = jsonDecode(utf8.decode(proxyResp.bodyBytes));
-        if (data['ok'] == true &&
-            (data['answer'] ?? '').toString().trim().isNotEmpty) {
+      final reply = await BackofficeAi.complete(
+        system: systemPrompt,
+        prompt: userPrompt,
+        timeout: const Duration(seconds: 50),
+      );
+      if (reply != null) {
+        final cleaned = _cleanSymbols(BackofficeAi.stripReasoning(reply));
+        if (cleaned.isNotEmpty) {
           return RagAnswer(
-            answer: _cleanSymbols(data['answer'].toString()),
+            answer: cleaned,
             sources: kb.sources,
             offline: false,
             engine: 'ai',
@@ -78,39 +68,6 @@ class RagService {
       }
     } catch (e) {
       debugPrint('RagService /api/chat failed: $e');
-    }
-
-    // 2. Fallback: panggil AI langsung pakai konfigurasi Active di sheet 8_API_Keys
-    try {
-      final activeKeys = await _loadActiveApiKeys();
-      if (activeKeys.isNotEmpty) {
-        final kb = await OfflineRagEngine.ask(question);
-        final systemPrompt =
-            'Kamu adalah asisten medis edukatif AlergiQ untuk alergi kulit, makanan (14 alergen wajib BPOM), dan bahan skincare INCI. '
-            'Jawab singkat, jelas, terstruktur dalam Bahasa Indonesia, dan utamakan keamanan pasien (arahkan ke IGD bila ada red flags).\n\n'
-            'Referensi Dataset AlergiQ:\n${kb.answer}';
-        final userPrompt = context != null && context.trim().isNotEmpty
-            ? 'Konteks tambahan: $context\n\nPertanyaan: $question'
-            : question;
-
-        for (final cfg in activeKeys) {
-          try {
-            final reply = await _callProvider(cfg, systemPrompt, userPrompt);
-            if (reply.trim().isNotEmpty) {
-              return RagAnswer(
-                answer: reply.trim(),
-                sources: kb.sources,
-                offline: false,
-                engine: 'ai',
-              );
-            }
-          } catch (e) {
-            debugPrint('RagService provider ${cfg.provider} (${cfg.model}) failed: $e');
-          }
-        }
-      }
-    } catch (e) {
-      debugPrint('RagService 8_API_Keys lookup failed: $e');
     }
 
     // 2. Opsional FastAPI RAG backend jika RAG_BASE_URL diset
@@ -144,156 +101,6 @@ class RagService {
     // 3. Fallback offline ke dataset lokal AlergiQ
     return OfflineRagEngine.ask(question);
   }
-
-  Future<List<_ApiKeyConfig>> _loadActiveApiKeys() async {
-    final now = DateTime.now();
-    if (_cachedKeys != null &&
-        _keysFetchedAt != null &&
-        now.difference(_keysFetchedAt!).inSeconds < 60) {
-      return _cachedKeys!;
-    }
-
-    final resp = await http
-        .get(Uri.parse('$_backofficeLiveUrl?t=${now.millisecondsSinceEpoch}'))
-        .timeout(const Duration(seconds: 6));
-    if (resp.statusCode != 200) return _cachedKeys ?? [];
-
-    final decoded = jsonDecode(utf8.decode(resp.bodyBytes)) as Map<String, dynamic>;
-    final sheets = decoded['sheets'] as Map<String, dynamic>?;
-    final keySheet = sheets?['8_API_Keys'] as Map<String, dynamic>?;
-    if (keySheet == null) return [];
-
-    final headers = (keySheet['headers'] as List? ?? []).map((e) => e.toString().toLowerCase()).toList();
-    final rows = (keySheet['rows'] as List? ?? []);
-
-    int idx(String col) => headers.indexOf(col);
-    final iProvider = idx('provider');
-    final iModel = idx('model');
-    final iBaseUrl = idx('base_url');
-    final iKey = idx('api_key');
-    final iStatus = idx('status');
-    final iPriority = idx('priority');
-
-    if (iProvider < 0 || iModel < 0 || iKey < 0) return [];
-
-    final list = <_ApiKeyConfig>[];
-    for (final rawRow in rows) {
-      final r = (rawRow as List).map((e) => e.toString().trim()).toList();
-      String at(int i) => (i >= 0 && i < r.length) ? r[i] : '';
-      final status = at(iStatus).toLowerCase();
-      final key = at(iKey);
-      if (status != 'active' || key.isEmpty) continue;
-      list.add(_ApiKeyConfig(
-        provider: at(iProvider).toLowerCase(),
-        model: at(iModel),
-        baseUrl: at(iBaseUrl),
-        apiKey: key,
-        priority: int.tryParse(at(iPriority)) ?? 999,
-      ));
-    }
-    list.sort((a, b) => a.priority.compareTo(b.priority));
-    _cachedKeys = list;
-    _keysFetchedAt = now;
-    return list;
-  }
-
-  Future<String> _callProvider(
-      _ApiKeyConfig cfg, String systemPrompt, String userPrompt) async {
-    final base = cfg.baseUrl.replaceAll(RegExp(r'/+$'), '');
-    switch (cfg.provider) {
-      case 'gemini':
-        final root = base.isEmpty
-            ? 'https://generativelanguage.googleapis.com/v1beta'
-            : base;
-        final uri = Uri.parse(
-            '$root/models/${cfg.model}:generateContent?key=${Uri.encodeQueryComponent(cfg.apiKey)}');
-        final resp = await http
-            .post(uri,
-                headers: {'Content-Type': 'application/json'},
-                body: jsonEncode({
-                  'systemInstruction': {
-                    'parts': [
-                      {'text': systemPrompt}
-                    ]
-                  },
-                  'contents': [
-                    {
-                      'role': 'user',
-                      'parts': [
-                        {'text': userPrompt}
-                      ]
-                    }
-                  ],
-                  'generationConfig': {
-                    'thinkingConfig': {'thinkingBudget': 0},
-                    'maxOutputTokens': 512,
-                  },
-                }))
-            .timeout(const Duration(seconds: 35));
-        if (resp.statusCode != 200) throw Exception('Gemini ${resp.statusCode}');
-        final data = jsonDecode(utf8.decode(resp.bodyBytes));
-        return (data['candidates']?[0]?['content']?['parts']?[0]?['text'] ?? '')
-            .toString();
-
-      case 'anthropic':
-        final root = base.isEmpty ? 'https://api.anthropic.com/v1' : base;
-        final resp = await http
-            .post(Uri.parse('$root/messages'),
-                headers: {
-                  'Content-Type': 'application/json',
-                  'x-api-key': cfg.apiKey,
-                  'anthropic-version': '2023-06-01',
-                },
-                body: jsonEncode({
-                  'model': cfg.model,
-                  'max_tokens': 1024,
-                  'system': systemPrompt,
-                  'messages': [
-                    {'role': 'user', 'content': userPrompt}
-                  ],
-                }))
-            .timeout(const Duration(seconds: 35));
-        if (resp.statusCode != 200) throw Exception('Anthropic ${resp.statusCode}');
-        final data = jsonDecode(utf8.decode(resp.bodyBytes));
-        return (data['content']?[0]?['text'] ?? '').toString();
-
-      default:
-        // OpenAI, OpenRouter, Groq, DeepSeek, atau endpoint OpenAI-compatible apapun
-        final root = base.isEmpty ? 'https://api.openai.com/v1' : base;
-        final resp = await http
-            .post(Uri.parse('$root/chat/completions'),
-                headers: {
-                  'Content-Type': 'application/json',
-                  'Authorization': 'Bearer ${cfg.apiKey}',
-                },
-                body: jsonEncode({
-                  'model': cfg.model,
-                  'messages': [
-                    {'role': 'system', 'content': systemPrompt},
-                    {'role': 'user', 'content': userPrompt},
-                  ],
-                }))
-            .timeout(const Duration(seconds: 35));
-        if (resp.statusCode != 200) throw Exception('${cfg.provider} ${resp.statusCode}');
-        final data = jsonDecode(utf8.decode(resp.bodyBytes));
-        return (data['choices']?[0]?['message']?['content'] ?? '').toString();
-    }
-  }
-}
-
-class _ApiKeyConfig {
-  final String provider;
-  final String model;
-  final String baseUrl;
-  final String apiKey;
-  final int priority;
-  const _ApiKeyConfig({
-    required this.provider,
-    required this.model,
-    required this.baseUrl,
-    required this.apiKey,
-    required this.priority,
-  });
 }
 
 class RagAnswer {

@@ -15,7 +15,7 @@ import 'history_screen.dart';
 import 'local_db.dart';
 import 'scan_label_screen.dart';
 import 'skin_vision_service.dart';
-import 'dahl_service.dart';
+import 'backoffice_ai.dart';
 import 'data_loader.dart';
 import 'theme.dart';
 
@@ -1528,7 +1528,6 @@ class _QuestionnaireScreenState extends State<QuestionnaireScreen> {
       _error = null;
     });
     try {
-      final dahl = DahlService();
       String? photoNote = widget.photoNote;
       if (_skinType != null && _skinType!.isNotEmpty) {
         final skinNote = 'Tipe kulit: $_skinType';
@@ -1537,7 +1536,7 @@ class _QuestionnaireScreenState extends State<QuestionnaireScreen> {
             : '$photoNote. $skinNote';
       }
       if (widget.image != null) {
-        final autoNote = await dahl.photoNoteFromImage(widget.image!);
+        final autoNote = await BackofficeAi.photoNoteFromImage(widget.image!);
         photoNote = photoNote == null || photoNote.isEmpty
             ? autoNote
             : '$photoNote. $autoNote';
@@ -1545,7 +1544,7 @@ class _QuestionnaireScreenState extends State<QuestionnaireScreen> {
       final historyText = _history == 'yes'
           ? 'Ya — ${_historyCtrl.text}'
           : 'Tidak ada';
-      final result = await dahl.identify(
+      final result = await BackofficeAi.identify(
         symptoms:
             widget.symptoms.isEmpty ? ['tidak disebutkan'] : widget.symptoms,
         age: int.tryParse(_ageCtrl.text) ?? 25,

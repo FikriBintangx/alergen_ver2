@@ -99,6 +99,29 @@
       border: 1px solid var(--border);
       border-radius: 12px;
     }
+    .login {
+      max-width: 380px;
+      margin: 24px auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .login input {
+      width: 100%;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: rgba(0, 0, 0, 0.28);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+    .login input:focus { border-color: var(--accent); }
+    .login .err { color: var(--fail); font-size: 12.5px; font-weight: 600; }
   </style>
 </head>
 <body>
@@ -112,6 +135,7 @@
         <a class="btn" href="/">← Kembali ke Backoffice</a>
         <button id="btn-refresh" onclick="loadLogs()">Refresh</button>
         <button class="primary" id="btn-copy-all" onclick="copyAll()">Copy All Logs</button>
+        <button id="btn-logout" onclick="logout()" style="display:none;">Keluar Admin</button>
       </div>
     </div>
     <div id="log-list" class="log-list">
@@ -126,14 +150,73 @@
       return String(str ?? '')
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;');
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Same sessionStorage token as the backoffice (index.html), so one login covers both pages.
+    const ADMIN_TOKEN_KEY = 'alergiq_admin_token';
+
+    function getToken() {
+      try { return sessionStorage.getItem(ADMIN_TOKEN_KEY) || ''; } catch (_) { return ''; }
+    }
+    function setToken(t) {
+      try { sessionStorage.setItem(ADMIN_TOKEN_KEY, t); } catch (_) {}
+    }
+    function clearToken() {
+      try { sessionStorage.removeItem(ADMIN_TOKEN_KEY); } catch (_) {}
+    }
+
+    function showLogin(message) {
+      document.getElementById('btn-logout').style.display = 'none';
+      const box = document.getElementById('log-list');
+      box.innerHTML = `
+        <form class="login" onsubmit="submitLogin(event)">
+          <div class="title" style="font-size:16px;">Masuk Admin</div>
+          <div class="sub">Log chat hanya bisa dibuka dengan password admin backoffice.</div>
+          <input type="password" id="admin-pw" autocomplete="current-password" placeholder="Password admin" />
+          ${message ? `<div class="err" role="alert">${esc(message)}</div>` : ''}
+          <button class="primary" type="submit" style="justify-content:center;">Masuk</button>
+        </form>`;
+      const pw = document.getElementById('admin-pw');
+      if (pw) pw.focus();
+    }
+
+    function submitLogin(ev) {
+      ev.preventDefault();
+      const v = document.getElementById('admin-pw').value;
+      if (!v) { showLogin('Password admin belum diisi.'); return; }
+      setToken(v);
+      loadLogs();
+    }
+
+    function logout() {
+      clearToken();
+      currentLogs = [];
+      showLogin('');
     }
 
     async function loadLogs() {
       const box = document.getElementById('log-list');
+      if (!getToken()) { showLogin(''); return; }
       try {
-        const resp = await fetch('/api/chat?_cb=' + Date.now(), { cache: 'no-store' });
-        const data = await resp.json();
+        const resp = await fetch('/api/chat?_cb=' + Date.now(), {
+          cache: 'no-store',
+          headers: { 'X-Admin-Token': getToken() },
+        });
+        let data = null;
+        try { data = await resp.json(); } catch (_) {}
+        if (resp.status === 401) {
+          clearToken();
+          showLogin((data && data.message) || 'Password admin salah atau belum diisi.');
+          return;
+        }
+        if (resp.status === 503 || !resp.ok || !data || data.ok === false) {
+          box.innerHTML = `<div class="empty">${esc((data && data.message) || ('Gagal memuat log (HTTP ' + resp.status + ')'))}</div>`;
+          return;
+        }
+        document.getElementById('btn-logout').style.display = '';
         currentLogs = Array.isArray(data.logs) ? data.logs : [];
         if (!currentLogs.length) {
           box.innerHTML = '<div class="empty">Belum ada log request chat. Coba kirim chat dari aplikasi dulu.</div>';

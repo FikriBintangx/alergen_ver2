@@ -1,5 +1,6 @@
 // Vercel Serverless API: GET /api/faq & POST /api/faq
 // Manages clickable FAQ quick-replies shown in AlergiQ ChatScreen.
+const { requireAdmin } = require('./_auth');
 
 const fs = require('fs');
 const path = require('path');
@@ -61,7 +62,7 @@ async function readFaq() {
 module.exports = async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Admin-Token');
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
   if (req.method === 'OPTIONS') return res.status(200).end();
 
@@ -73,6 +74,7 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ ok: false, message: 'Method not allowed' });
   }
+  if (!requireAdmin(req, res)) return;
 
   const body = typeof req.body === 'string' ? JSON.parse(req.body || '{}') : (req.body || {});
   const items = Array.isArray(body.items) ? body.items : null;

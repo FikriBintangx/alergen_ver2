@@ -122,7 +122,7 @@ class AllergenData {
     try {
       final resp = await http
           .get(Uri.parse(_sheetApiUrl))
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 10));
       if (resp.statusCode == 200) {
         final bodyStr = utf8.decode(resp.bodyBytes);
         final remote = await compute(_decodeJsonMap, bodyStr);

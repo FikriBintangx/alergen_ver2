@@ -999,6 +999,24 @@
     .field input:focus, .field textarea:focus { border-color: var(--ink-black); }
     .modal-footer { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
 
+    /* Admin gate (password prompt) */
+    .modal-backdrop.admin-gate { z-index: 70; }
+    .admin-gate .modal { max-width: 380px; }
+    .admin-hint { font-size: 12.5px; line-height: 1.55; color: var(--muted); }
+    .admin-error {
+      display: none;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.45;
+      color: var(--rose);
+      background: var(--rose-bg);
+      border: 1px solid var(--rose-border);
+      border-radius: 10px;
+      padding: 8px 10px;
+    }
+    .admin-error.show { display: block; }
+    .toast.error { background: #b91c1c; }
+
     .toast {
       position: fixed;
       bottom: 22px;
@@ -1406,6 +1424,10 @@
             <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
             <span>Export JSON</span>
           </button>
+          <button id="adminSessionBtn" class="btn" onclick="toggleAdminSession()" title="Sesi admin">
+            <svg class="ico ico-sm" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+            <span id="adminSessionLabel">Masuk Admin</span>
+          </button>
         </div>
       </header>
     </div>
@@ -1649,7 +1671,7 @@
       <section id="quotaView" class="table-card hidden">
         <div id="quotaToolbar" class="activity-toolbar">
           <div style="font-size:12.5px;color:var(--muted);font-weight:500;">
-            Monitoring sisa kuota, kredit, dan rate-limit dari API key pada sheet <strong style="color:var(--text-strong);">8_API_Keys</strong>
+            Monitoring sisa kuota, kredit, dan rate-limit dari API key di <strong style="color:var(--text-strong);">key bank 8_API_Keys</strong>
           </div>
           <button id="checkAllQuotaBtn" class="btn btn-primary" onclick="refreshAllQuotas()">
             <svg class="ico ico-sm" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
@@ -1670,6 +1692,22 @@
         <button id="saveBtn" class="btn btn-primary" onclick="saveRow()">Simpan ke Sheets</button>
       </div>
     </div>
+  </div>
+
+  <div id="adminBackdrop" class="modal-backdrop admin-gate">
+    <form id="adminForm" class="modal" role="dialog" aria-modal="true" aria-labelledby="adminTitle" onsubmit="submitAdminLogin(event)">
+      <h3 id="adminTitle">Masuk Admin</h3>
+      <p class="admin-hint">Masukkan password admin backoffice untuk mengelola API key, log chat, dan FAQ. Sesi berakhir saat tab ditutup.</p>
+      <div class="field">
+        <label for="adminPassword">password_admin</label>
+        <input type="password" id="adminPassword" autocomplete="current-password" spellcheck="false" />
+      </div>
+      <div id="adminError" class="admin-error" role="alert"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn" onclick="skipAdminLogin()">Lewati</button>
+        <button type="submit" id="adminSubmitBtn" class="btn btn-primary">Masuk</button>
+      </div>
+    </form>
   </div>
 
   <div id="logoModalBackdrop" class="logo-modal-backdrop" onclick="if (event.target === this) closeLogoModal()">
@@ -1788,11 +1826,14 @@
       `).join('');
     }
 
-    function showToast(msg) {
+    let toastTimer = null;
+    function showToast(msg, isError = false) {
       const el = document.getElementById('toast');
       el.textContent = msg;
+      el.classList.toggle('error', Boolean(isError));
       el.classList.add('show');
-      setTimeout(() => el.classList.remove('show'), 3200);
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove('show'), isError ? 5200 : 3200);
     }
 
     function toggleSidebar(open) {
@@ -1890,7 +1931,259 @@
       `).join('');
     }
 
+    // ---------------------------------------------------------------
+    // Admin session: password lives only in sessionStorage (tab-scoped).
+    // Every admin endpoint goes through adminFetch().
+    // ---------------------------------------------------------------
+    const ADMIN_TOKEN_KEY = 'alergiq_admin_token';
+    const KEY_BANK_TAB = '8_API_Keys';
+    const KEY_HEADERS = ['id', 'nama_config', 'provider', 'model', 'base_url', 'api_key', 'status', 'priority', 'catatan'];
+    let keyBankLoaded = false;
+    let adminLoginPromise = null;
+    let adminLoginResolve = null;
+    let adminLoginReject = null;
+
+    function getAdminToken() {
+      try { return sessionStorage.getItem(ADMIN_TOKEN_KEY) || ''; } catch (_) { return ''; }
+    }
+
+    function setAdminToken(token) {
+      try { sessionStorage.setItem(ADMIN_TOKEN_KEY, token); } catch (_) {}
+      updateAdminUi();
+    }
+
+    function clearAdminToken() {
+      try { sessionStorage.removeItem(ADMIN_TOKEN_KEY); } catch (_) {}
+      updateAdminUi();
+    }
+
+    function updateAdminUi() {
+      const lbl = document.getElementById('adminSessionLabel');
+      const btn = document.getElementById('adminSessionBtn');
+      const on = Boolean(getAdminToken());
+      if (lbl) lbl.textContent = on ? 'Keluar Admin' : 'Masuk Admin';
+      if (btn) btn.title = on ? 'Keluar dari sesi admin' : 'Masuk sebagai admin';
+    }
+
+    async function readJsonSafe(resp) {
+      try { return await resp.json(); } catch (_) { return null; }
+    }
+
+    function adminError(message, status, code) {
+      const err = new Error(message);
+      err.status = status || 0;
+      err.code = code || '';
+      return err;
+    }
+
+    function setAdminPromptError(message) {
+      const el = document.getElementById('adminError');
+      if (!el) return;
+      el.textContent = message || '';
+      el.classList.toggle('show', Boolean(message));
+    }
+
+    // Opens the password prompt (one shared prompt for concurrent callers).
+    // Resolves once a token that the server accepted is stored; rejects when skipped.
+    function ensureAdminSession(message) {
+      if (getAdminToken() && !message) return Promise.resolve(getAdminToken());
+      if (adminLoginPromise) {
+        if (message) setAdminPromptError(message);
+        return adminLoginPromise;
+      }
+      adminLoginPromise = new Promise((resolve, reject) => {
+        adminLoginResolve = resolve;
+        adminLoginReject = reject;
+      });
+      adminLoginPromise.catch(() => {});
+      const input = document.getElementById('adminPassword');
+      input.value = '';
+      setAdminPromptError(message || '');
+      document.getElementById('adminSubmitBtn').disabled = false;
+      document.getElementById('adminBackdrop').classList.add('open');
+      setTimeout(() => input.focus(), 30);
+      return adminLoginPromise;
+    }
+
+    function closeAdminPrompt() {
+      document.getElementById('adminBackdrop').classList.remove('open');
+      document.getElementById('adminPassword').value = '';
+      setAdminPromptError('');
+      adminLoginPromise = null;
+      adminLoginResolve = null;
+      adminLoginReject = null;
+    }
+
+    function skipAdminLogin() {
+      const reject = adminLoginReject;
+      closeAdminPrompt();
+      if (reject) reject(adminError('Login admin dibatalkan. Masuk dulu untuk memakai fitur admin.', 0, 'ADMIN_CANCELLED'));
+    }
+
+    async function submitAdminLogin(ev) {
+      ev.preventDefault();
+      const input = document.getElementById('adminPassword');
+      const btn = document.getElementById('adminSubmitBtn');
+      const token = input.value;
+      if (!token) { setAdminPromptError('Password admin belum diisi.'); return; }
+      btn.disabled = true;
+      setAdminPromptError('');
+      try {
+        // GET /api/keys is the cheapest admin endpoint: it verifies the password server-side.
+        const resp = await fetch('/api/keys?t=' + Date.now(), {
+          cache: 'no-store',
+          headers: { 'X-Admin-Token': token },
+        });
+        if (resp.status === 401 || resp.status === 503) {
+          const data = await readJsonSafe(resp);
+          setAdminPromptError((data && data.message) || (resp.status === 503
+            ? 'Server admin belum dikonfigurasi (BACKOFFICE_ADMIN_TOKEN).'
+            : 'Password admin salah atau belum diisi.'));
+          input.select();
+          return;
+        }
+        setAdminToken(token);
+        const resolve = adminLoginResolve;
+        closeAdminPrompt();
+        logActivity('system', 'Sesi admin dibuka', 'Password admin tersimpan di sessionStorage tab ini');
+        if (resolve) resolve(token);
+      } catch (err) {
+        setAdminPromptError('Tidak bisa menghubungi server: ' + (err.message || err));
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    // fetch() + X-Admin-Token. 401 -> clear token and re-prompt with the server message, then retry.
+    // 503 -> throws with the server message (server has no admin password configured).
+    async function adminFetch(url, opts = {}) {
+      let promptMessage = '';
+      for (;;) {
+        if (!getAdminToken() || promptMessage) {
+          await ensureAdminSession(promptMessage);
+          promptMessage = '';
+        }
+        const headers = Object.assign({}, opts.headers || {}, { 'X-Admin-Token': getAdminToken() });
+        const resp = await fetch(url, Object.assign({}, opts, { headers }));
+        if (resp.status === 401) {
+          const data = await readJsonSafe(resp.clone());
+          clearAdminToken();
+          promptMessage = (data && data.message) || 'Password admin salah atau belum diisi.';
+          continue;
+        }
+        if (resp.status === 503) {
+          const data = await readJsonSafe(resp.clone());
+          throw adminError((data && data.message) || 'Server admin belum dikonfigurasi.', 503, 'ADMIN_UNCONFIGURED');
+        }
+        return resp;
+      }
+    }
+
+    function adminLogout() {
+      clearAdminToken();
+      keyBankLoaded = false;
+      delete allSheets[KEY_BANK_TAB];
+      quotaCache = {};
+      chatLogsCache = [];
+      selectedApiIndices.clear();
+      closeModal();
+      logActivity('system', 'Sesi admin ditutup', 'Logout');
+      if (['8_API_Keys', 'api_quota', 'chat_logs', 'faq_editor'].includes(activeTab)) {
+        showDashboard();
+      }
+      showToast('Sesi admin ditutup');
+    }
+
+    function toggleAdminSession() {
+      if (getAdminToken()) adminLogout();
+      else ensureAdminSession().catch(() => {});
+    }
+
+    // ---------------------------------------------------------------
+    // API key bank (server truth, keys always masked)
+    // ---------------------------------------------------------------
+    async function loadApiKeyBank() {
+      const resp = await adminFetch('/api/keys?t=' + Date.now(), { cache: 'no-store' });
+      const data = await readJsonSafe(resp);
+      if (!resp.ok || !data || !data.ok) {
+        throw adminError((data && data.message) || `Gagal memuat key bank (HTTP ${resp.status})`, resp.status);
+      }
+      const headers = Array.isArray(data.headers) && data.headers.length ? data.headers : KEY_HEADERS;
+      allSheets[KEY_BANK_TAB] = { headers, rows: Array.isArray(data.rows) ? data.rows : [] };
+      keyBankLoaded = true;
+      if (meta && meta.counts) meta.counts[KEY_BANK_TAB] = allSheets[KEY_BANK_TAB].rows.length;
+      return allSheets[KEY_BANK_TAB];
+    }
+
+    // Re-fetch the bank and repaint whatever view shows it.
+    async function refreshKeyBankViews() {
+      const bank = await loadApiKeyBank();
+      selectedApiIndices.clear();
+      if (activeTab === KEY_BANK_TAB) {
+        currentData = bank;
+        renderTable();
+      } else if (activeTab === 'api_quota') {
+        renderQuotaList();
+      }
+      updateKpis();
+      renderTabs();
+      return bank;
+    }
+
+    // Writes the whole bank. Masked/empty api_key cells keep the stored key server-side.
+    async function postKeyBank(rows) {
+      try {
+        const resp = await adminFetch('/api/sheets-write', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tabId: KEY_BANK_TAB, headers: KEY_HEADERS, rows }),
+        });
+        const data = await readJsonSafe(resp);
+        const ok = Boolean(resp.ok && data && data.ok && data.synced_to_sheets);
+        return {
+          ok,
+          message: (data && data.message) || (ok ? 'Tersimpan.' : `Gagal menyimpan (HTTP ${resp.status}).`),
+        };
+      } catch (err) {
+        return { ok: false, message: err.message || String(err) };
+      }
+    }
+
+    // Save rows, then re-fetch server truth (also after a failure, so the table never lies).
+    async function commitKeyBank(rows, successFallback) {
+      const result = await postKeyBank(rows);
+      try {
+        await refreshKeyBankViews();
+      } catch (err) {
+        if (result.ok) showToast('Tersimpan, tapi gagal memuat ulang: ' + (err.message || err), true);
+      }
+      if (result.ok) logActivity('sync', 'Key bank tersimpan di server', `${rows.length} baris`);
+      else logActivity('system', 'Simpan key bank gagal', result.message);
+      return result.ok
+        ? { ok: true, message: result.message || successFallback }
+        : result;
+    }
+
+    function nextKeyId(rows) {
+      const used = new Set((rows || []).map(r => String(r[0] || '')));
+      let n = (rows || []).length + 1;
+      while (used.has(`K${String(n).padStart(2, '0')}`)) n++;
+      return `K${String(n).padStart(2, '0')}`;
+    }
+
+    function renderAdminProblem(box, title, err, retryFn) {
+      const msg = err && err.message ? err.message : String(err || '');
+      const needLogin = err && err.code === 'ADMIN_CANCELLED';
+      box.innerHTML = `
+        <div style="padding:28px;text-align:center;font-size:13px;color:var(--rose);">
+          <div style="font-weight:700;margin-bottom:6px;">${escapeHtml(title)}</div>
+          <div style="color:var(--muted);margin-bottom:14px;">${escapeHtml(msg)}</div>
+          <button type="button" class="btn btn-primary" onclick="${retryFn}()">${needLogin ? 'Masuk Admin' : 'Coba lagi'}</button>
+        </div>`;
+    }
+
     async function fetchSheetData(tabId) {
+      if (tabId === KEY_BANK_TAB) return keyBankLoaded && allSheets[tabId] ? allSheets[tabId] : loadApiKeyBank();
       if (allSheets[tabId]) return allSheets[tabId];
       const res = await fetch('/api/sheets/' + encodeURIComponent(tabId));
       const data = await res.json();
@@ -1904,7 +2197,14 @@
       const payload = await res.json();
       if (!payload.meta || !payload.sheets) throw new Error('Invalid live payload');
       meta = payload.meta;
+      const keptBank = keyBankLoaded ? allSheets[KEY_BANK_TAB] : null;
       allSheets = payload.sheets;
+      // Key bank comes only from the admin endpoint (GET /api/keys); drop the public copy.
+      delete allSheets[KEY_BANK_TAB];
+      if (keptBank) {
+        allSheets[KEY_BANK_TAB] = keptBank;
+        if (meta.counts) meta.counts[KEY_BANK_TAB] = keptBank.rows.length;
+      }
       applyLocalOverridesToSheets();
       liveMode = true;
       return payload;
@@ -1912,6 +2212,8 @@
 
     async function init() {
       updateWelcomeHeader();
+      updateAdminUi();
+      if (!getAdminToken()) ensureAdminSession().catch(() => {});
       try {
         const res = await fetch('/api/meta');
         if (res.ok) {
@@ -1928,6 +2230,7 @@
           const snap = await res.json();
           meta = snap.meta;
           allSheets = snap.sheets;
+          delete allSheets[KEY_BANK_TAB];
         }
       }
 
@@ -2059,8 +2362,11 @@
       const box = document.getElementById('quotaList');
       box.innerHTML = '<div style="padding:28px;text-align:center;color:var(--muted);font-size:13px;">Memuat log request chat...</div>';
       try {
-        const resp = await fetch('/api/chat?_cb=' + Date.now(), { cache: 'no-store' });
-        const data = await resp.json();
+        const resp = await adminFetch('/api/chat?_cb=' + Date.now(), { cache: 'no-store' });
+        const data = await readJsonSafe(resp);
+        if (!resp.ok || !data || data.ok === false) {
+          throw adminError((data && data.message) || `Gagal memuat log (HTTP ${resp.status})`, resp.status);
+        }
         chatLogsCache = Array.isArray(data.logs) ? data.logs : [];
         const toolbar = `
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;">
@@ -2092,7 +2398,8 @@
           </div>
         `).join('');
       } catch (err) {
-        box.innerHTML = `<div style="padding:28px;text-align:center;color:#dc2626;font-size:13px;">Gagal memuat log: ${escapeHtml(err.message || err)}</div>`;
+        chatLogsCache = [];
+        renderAdminProblem(box, 'Gagal memuat log chat', err, 'loadChatLogsInView');
       }
     }
 
@@ -2239,15 +2546,17 @@
       const btn = document.getElementById('btnSaveFaq');
       if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
       try {
-        const resp = await fetch('/api/faq', {
+        const resp = await adminFetch('/api/faq', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ items: faqItems }),
         });
-        const data = await resp.json();
-        showToast(data.message || (data.ok ? 'FAQ tersimpan!' : 'Gagal menyimpan FAQ'));
+        const data = await readJsonSafe(resp);
+        const ok = Boolean(resp.ok && data && data.ok);
+        const msg = (data && data.message) || (ok ? 'FAQ tersimpan!' : `Gagal menyimpan FAQ (HTTP ${resp.status})`);
+        showToast(msg, !ok);
       } catch (err) {
-        showToast('Error: ' + (err.message || err));
+        showToast('Error: ' + (err.message || err), true);
       } finally {
         if (btn) { btn.disabled = false; btn.textContent = 'Simpan & Sync Live'; }
       }
@@ -2264,8 +2573,14 @@
       document.getElementById('quotaView').classList.remove('hidden');
       document.getElementById('quotaToolbar')?.classList.remove('hidden');
       renderTabs();
-      await fetchSheetData('8_API_Keys');
-      renderQuotaList();
+      const box = document.getElementById('quotaList');
+      box.innerHTML = '<div style="padding:28px;text-align:center;color:var(--muted);font-size:13px;">Memuat key bank...</div>';
+      try {
+        await loadApiKeyBank();
+        renderQuotaList();
+      } catch (err) {
+        renderAdminProblem(box, 'Gagal memuat API key', err, 'showApiQuota');
+      }
     }
 
     function renderQuotaList() {
@@ -2273,7 +2588,7 @@
       const rows = (allSheets['8_API_Keys']?.rows) || [];
       if (!box) return;
       if (!rows.length) {
-        box.innerHTML = '<div style="padding:28px;text-align:center;color:var(--muted);font-size:13px;">Belum ada API Key di sheet 8_API_Keys.</div>';
+        box.innerHTML = '<div style="padding:28px;text-align:center;color:var(--muted);font-size:13px;">Belum ada API Key di key bank.</div>';
         return;
       }
       box.innerHTML = rows.map((r, idx) => {
@@ -2314,17 +2629,22 @@
       quotaCache[id] = { ok: true, quota: 'Memeriksa...', detail: '' };
       renderQuotaList();
       try {
-        const resp = await fetch('/api/key-quota', {
+        // No raw key leaves the server: the server looks up the stored key by row id.
+        const resp = await adminFetch('/api/key-quota', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            id,
             provider: r[2] || 'gemini',
             model: r[3] || '',
             base_url: r[4] || '',
-            api_key: r[5] || '',
+            api_key: '',
           }),
         });
-        quotaCache[id] = await resp.json();
+        const data = await readJsonSafe(resp);
+        quotaCache[id] = data && typeof data === 'object'
+          ? data
+          : { ok: false, quota: 'Error', detail: `Respons tidak valid (HTTP ${resp.status})` };
       } catch (e) {
         quotaCache[id] = { ok: false, quota: 'Error', detail: e.message };
       }
@@ -2350,7 +2670,22 @@
       renderTabs();
       logActivity('nav', `Buka sheet ${tabObj ? tabObj.label : tabId}`, `Tab ID: ${tabId}`);
       document.getElementById('tableBody').innerHTML = '<tr><td colspan="12" style="color:var(--muted);padding:24px;">Memuat data live...</td></tr>';
-      currentData = await fetchSheetData(tabId);
+      try {
+        // Key bank is always re-read from the server (masked); other tabs use the cached sheet.
+        currentData = tabId === KEY_BANK_TAB ? await loadApiKeyBank() : await fetchSheetData(tabId);
+      } catch (err) {
+        currentData = { headers: tabId === KEY_BANK_TAB ? KEY_HEADERS : [], rows: [] };
+        const cols = (currentData.headers.length || 1) + 2;
+        document.getElementById('tableHead').innerHTML = '';
+        document.getElementById('tableBody').innerHTML = `<tr><td colspan="${cols}" style="padding:24px;color:var(--rose);">
+          <div style="font-weight:700;margin-bottom:6px;">Gagal memuat data</div>
+          <div style="color:var(--muted);margin-bottom:12px;">${escapeHtml(err.message || err)}</div>
+          <button type="button" class="btn btn-primary" onclick="selectTab('${escapeHtml(tabId)}')">${err.code === 'ADMIN_CANCELLED' ? 'Masuk Admin' : 'Coba lagi'}</button>
+        </td></tr>`;
+        renderGlobalAiToggle();
+        updateBulkDeleteBar();
+        return;
+      }
       renderTable();
     }
 
@@ -2464,7 +2799,12 @@
     }
 
     function escapeHtml(s) {
-      return String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     const GLOBAL_AI_KEY = 'alergiq_global_ai_enabled';
@@ -2483,46 +2823,48 @@
       lbl.textContent = globalAiEnabled ? 'Chat AI: Aktif' : 'Chat AI: Nonaktif (Offline)';
     }
 
-    function toggleGlobalAiChat() {
-      globalAiEnabled = !globalAiEnabled;
-      try { localStorage.setItem(GLOBAL_AI_KEY, globalAiEnabled ? '1' : '0'); } catch (_) {}
-      const rows = (allSheets['8_API_Keys']?.rows) || currentData?.rows || [];
+    async function toggleGlobalAiChat() {
+      const nextEnabled = !globalAiEnabled;
+      const rows = (allSheets[KEY_BANK_TAB]?.rows) || [];
       if (rows.length) {
-        if (!globalAiEnabled) {
-          rows.forEach((r) => { r[6] = 'Disabled'; });
+        const next = rows.map((r) => r.slice());
+        if (!nextEnabled) {
+          next.forEach((r) => { r[6] = 'Disabled'; });
         } else {
-          const target = rows.find((r) => String(r[5] || '').trim() !== '') || rows[0];
+          const target = next.find((r) => String(r[5] || '').trim() !== '') || next[0];
           if (target) target[6] = 'Active';
         }
-        if (allSheets['8_API_Keys']) allSheets['8_API_Keys'].rows = rows;
-        if (activeTab === '8_API_Keys' && currentData) currentData.rows = rows;
-        const ov = loadLocalOverrides();
-        ov['8_API_Keys'] = rows;
-        saveLocalOverrides(ov);
-        if (activeTab === '8_API_Keys') renderTable();
-        const headers = allSheets['8_API_Keys']?.headers || currentData?.headers;
-        syncWriteToGoogleSheets('8_API_Keys', headers, rows);
+        const result = await commitKeyBank(next, 'Status API Key tersimpan.');
+        if (!result.ok) {
+          showToast(result.message, true);
+          renderGlobalAiToggle();
+          return;
+        }
       }
+      globalAiEnabled = nextEnabled;
+      try { localStorage.setItem(GLOBAL_AI_KEY, globalAiEnabled ? '1' : '0'); } catch (_) {}
       renderGlobalAiToggle();
       logActivity('system', globalAiEnabled ? 'Master Switch Chat AI: Aktif' : 'Master Switch Chat AI: Nonaktif', 'Global API key usage untuk fitur chat');
       showToast(globalAiEnabled ? 'Chat AI diaktifkan (API Key Active tersinkron)' : 'Chat AI dinonaktifkan (semua API Key Disabled & tersinkron)');
     }
 
-    function toggleApiKeyStatus(idx) {
-      const row = currentData.rows?.[idx];
+    async function toggleApiKeyStatus(idx) {
+      const rows = currentData.rows || [];
+      const row = rows[idx];
       if (!row) return;
       const cur = String(row[6] || 'Standby').trim().toLowerCase();
       const next = cur === 'active' ? 'Disabled' : 'Active';
-      row[6] = next;
-      if (allSheets['8_API_Keys']?.rows?.[idx]) {
-        allSheets['8_API_Keys'].rows[idx][6] = next;
+      const nextRows = rows.map((r, i) => {
+        const copy = r.slice();
+        if (i === idx) copy[6] = next;
+        return copy;
+      });
+      const result = await commitKeyBank(nextRows, 'Status API Key tersimpan.');
+      if (!result.ok) {
+        showToast(result.message, true);
+        return;
       }
-      const ov = loadLocalOverrides();
-      ov['8_API_Keys'] = currentData.rows;
-      saveLocalOverrides(ov);
-      renderTable();
       logActivity('data', `API Key ${row[0] || ''} ${next === 'Active' ? 'diaktifkan' : 'dinonaktifkan'}`, `${row[2] || '-'} / ${row[3] || '-'}`);
-      syncWriteToGoogleSheets('8_API_Keys', currentData.headers, currentData.rows);
       showToast(`${row[0] || 'API Key'} → ${next}`);
     }
 
@@ -2551,7 +2893,7 @@
       updateBulkDeleteBar();
     }
 
-    function deleteSelectedApiKeys() {
+    async function deleteSelectedApiKeys() {
       if (!selectedApiIndices.size) return;
       const removedIds = [];
       const remaining = (currentData.rows || []).filter((r, idx) => {
@@ -2561,18 +2903,12 @@
         }
         return true;
       });
-      selectedApiIndices.clear();
-      currentData.rows = remaining;
-      if (allSheets['8_API_Keys']) allSheets['8_API_Keys'].rows = remaining;
-      if (meta && meta.counts) meta.counts['8_API_Keys'] = remaining.length;
-      const ov = loadLocalOverrides();
-      ov['8_API_Keys'] = remaining;
-      saveLocalOverrides(ov);
-      updateKpis();
-      renderTabs();
-      renderTable();
+      const result = await commitKeyBank(remaining, 'API Key dihapus.');
+      if (!result.ok) {
+        showToast(result.message, true);
+        return;
+      }
       logActivity('data', `Hapus ${removedIds.length} API Key`, removedIds.join(', '));
-      syncWriteToGoogleSheets('8_API_Keys', currentData.headers, remaining);
       showToast(`${removedIds.length} API Key dihapus`);
     }
 
@@ -2610,8 +2946,9 @@
             if (ci === 1) return `<td class="sticky-col-1">${escapeHtml(c)}</td>`;
             const hdr = (currentData.headers[ci] || '').toLowerCase();
             if (hdr === 'api_key') {
+              // Server already sends ••••last4; never render anything else of a key.
               const raw = String(c || '').trim();
-              const masked = !raw ? '—' : (raw.length > 10 ? raw.slice(0, 4) + '••••' + raw.slice(-4) : '••••••••');
+              const masked = !raw ? '—' : (raw.startsWith('••••') ? raw : '••••••••');
               return `<td style="font-family:'JetBrains Mono',monospace;font-size:11.5px;">${escapeHtml(masked)}</td>`;
             }
             if (activeTab === '8_API_Keys' && hdr === 'status') {
@@ -2668,7 +3005,11 @@
       const model = document.getElementById('f_api_model')?.value.trim() || '';
       const key = document.getElementById('f_api_key')?.value.trim() || '';
       const def = PROVIDER_DEFAULTS[prov] || { base_url: '' };
-      if (!key) {
+      // Empty input on an existing row -> the server tests the key it already stores for that id.
+      const existing = editingIdx === -1 ? null : (currentData.rows[editingIdx] || null);
+      const rowId = existing ? String(existing[0] || '') : '';
+      const hasStored = Boolean(existing && String(existing[5] || '').trim());
+      if (!key && !(rowId && hasStored)) {
         resEl.style.color = 'var(--rose)';
         resEl.textContent = '● Isi API Key terlebih dahulu.';
         return;
@@ -2677,17 +3018,18 @@
       resEl.style.color = 'var(--muted)';
       resEl.textContent = '↻ Menguji koneksi API...';
       try {
-        const resp = await fetch('/api/test-key', {
+        const resp = await adminFetch('/api/test-key', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
+            id: rowId,
             provider: prov,
             model,
             base_url: def.base_url,
             api_key: key,
           }),
         });
-        const data = await resp.json();
+        const data = await readJsonSafe(resp) || { ok: false, message: `Respons tidak valid (HTTP ${resp.status})` };
         if (data.ok) {
           resEl.style.color = 'var(--emerald)';
           resEl.textContent = `● ${data.message}`;
@@ -2712,7 +3054,10 @@
       if (activeTab === '8_API_Keys') {
         const prov = (row[2] || 'gemini').toLowerCase();
         const model = row[3] || (PROVIDER_DEFAULTS[prov]?.model ?? '');
-        const key = row[5] || '';
+        const storedMask = String(row[5] || '').trim();
+        const keyPlaceholder = storedMask
+          ? `Tersimpan (${storedMask}) — kosongkan untuk tetap pakai key lama`
+          : 'Tempel API Key di sini...';
         const status = row[6] || 'Active';
         document.getElementById('modalFields').innerHTML = `
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
@@ -2731,12 +3076,12 @@
           </div>
           <div class="field">
             <label>model</label>
-            <input type="text" id="f_api_model" placeholder="gemini-2.5-flash / gpt-4o-mini / claude-sonnet-4-20250514" value="${escapeHtml(model).replace(/"/g, '&quot;')}" />
+            <input type="text" id="f_api_model" placeholder="gemini-2.5-flash / gpt-4o-mini / claude-sonnet-4-20250514" value="${escapeHtml(model)}" />
           </div>
           <div class="field">
             <label>api_key</label>
             <div style="display:flex;gap:8px;align-items:center;">
-              <input type="password" id="f_api_key" placeholder="Tempel API Key di sini..." value="${escapeHtml(key).replace(/"/g, '&quot;')}" style="flex:1;" />
+              <input type="password" id="f_api_key" autocomplete="new-password" spellcheck="false" placeholder="${escapeHtml(keyPlaceholder)}" value="" style="flex:1;" />
               <button type="button" id="testApiBtn" class="btn" onclick="testApiKey()" style="flex-shrink:0;white-space:nowrap;">
                 <svg class="ico ico-sm" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
                 <span>Test API</span>
@@ -2745,6 +3090,7 @@
             <div id="apiTestResult" style="font-size:11.5px;margin-top:4px;color:var(--muted);"></div>
           </div>
         `;
+        syncSaveBtnLabel();
         document.getElementById('modalBackdrop').classList.add('open');
         return;
       }
@@ -2753,29 +3099,41 @@
           <label>${escapeHtml(h)}</label>
           ${(row[i] && row[i].length > 60) || ['deskripsi','mitigasi','kapan_ke_dokter','pertanyaan_user','penjelasan_hasil','sinonim_label_ocr','alias_label_ocr','color_light_skin','color_medium_dark_skin','typical_distribution','visual_red_flags'].includes(h)
             ? `<textarea rows="2" id="f_${i}">${escapeHtml(row[i] || '')}</textarea>`
-            : `<input type="text" id="f_${i}" value="${escapeHtml(row[i] || '').replace(/"/g, '&quot;')}" />`
+            : `<input type="text" id="f_${i}" value="${escapeHtml(row[i] || '')}" />`
           }
         </div>
       `).join('');
+      syncSaveBtnLabel();
       document.getElementById('modalBackdrop').classList.add('open');
     }
 
-    function closeModal() { document.getElementById('modalBackdrop').classList.remove('open'); }
+    function syncSaveBtnLabel() {
+      const btn = document.getElementById('saveBtn');
+      if (btn) btn.textContent = activeTab === KEY_BANK_TAB ? 'Simpan' : 'Simpan ke Sheets';
+    }
+
+    function closeModal() {
+      // Never leave a typed API key sitting in the DOM after the modal closes.
+      const keyInput = document.getElementById('f_api_key');
+      if (keyInput) keyInput.value = '';
+      document.getElementById('modalBackdrop').classList.remove('open');
+    }
 
     const LOCAL_OVERRIDES_KEY = 'alergiq_local_overrides';
     const GAS_WEBHOOK_KEY = 'alergiq_gas_webhook';
 
+    // Non-key tabs only: the server answers ok + synced_to_sheets:false (local-only, unchanged behaviour).
     async function syncWriteToGoogleSheets(tabId, headers, rows) {
       let webhookUrl = '';
       try { webhookUrl = localStorage.getItem(GAS_WEBHOOK_KEY) || ''; } catch (_) {}
       try {
-        const resp = await fetch('/api/sheets-write', {
+        const resp = await adminFetch('/api/sheets-write', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ tabId, headers, rows, webhook_url: webhookUrl }),
         });
-        const data = await resp.json();
-        if (data.ok && data.synced_to_sheets) {
+        const data = await readJsonSafe(resp);
+        if (resp.ok && data && data.ok && data.synced_to_sheets) {
           const ov = loadLocalOverrides();
           if (ov[tabId]) {
             delete ov[tabId];
@@ -2788,17 +3146,37 @@
       return false;
     }
 
+    // The key bank must never touch localStorage (raw keys / key rows live only on the server).
     function loadLocalOverrides() {
       try {
-        return JSON.parse(localStorage.getItem(LOCAL_OVERRIDES_KEY) || '{}');
+        const map = JSON.parse(localStorage.getItem(LOCAL_OVERRIDES_KEY) || '{}') || {};
+        delete map[KEY_BANK_TAB];
+        return map;
       } catch (_) {
         return {};
       }
     }
 
     function saveLocalOverrides(map) {
-      try { localStorage.setItem(LOCAL_OVERRIDES_KEY, JSON.stringify(map)); } catch (_) {}
+      const safe = Object.assign({}, map);
+      delete safe[KEY_BANK_TAB];
+      try { localStorage.setItem(LOCAL_OVERRIDES_KEY, JSON.stringify(safe)); } catch (_) {}
     }
+
+    // One-time cleanup of key rows persisted by older builds.
+    (function purgeLegacyKeyOverrides() {
+      try {
+        const raw = localStorage.getItem(LOCAL_OVERRIDES_KEY);
+        if (!raw) return;
+        let map = null;
+        try { map = JSON.parse(raw); } catch (_) { map = null; }
+        if (!map || typeof map !== 'object') { localStorage.removeItem(LOCAL_OVERRIDES_KEY); return; }
+        if (KEY_BANK_TAB in map) {
+          delete map[KEY_BANK_TAB];
+          localStorage.setItem(LOCAL_OVERRIDES_KEY, JSON.stringify(map));
+        }
+      } catch (_) {}
+    })();
 
     function applyLocalOverridesToSheets() {
       const ov = loadLocalOverrides();
@@ -2810,28 +3188,50 @@
       }
     }
 
-    async function saveRow() {
+    async function saveKeyBankRow() {
       const btn = document.getElementById('saveBtn');
       btn.disabled = true;
       btn.textContent = 'Menyimpan...';
-      let row;
-      if (activeTab === '8_API_Keys') {
-        const existing = editingIdx === -1 ? [] : (currentData.rows[editingIdx] || []);
+      try {
+        const rows = (currentData.rows || []).map((r) => r.slice());
+        const isNew = editingIdx === -1;
+        const existing = isNew ? [] : (rows[editingIdx] || []);
         const prov = document.getElementById('f_api_provider').value;
         const model = document.getElementById('f_api_model').value.trim();
-        const key = document.getElementById('f_api_key').value.trim();
+        // Typed key replaces the stored one; '' tells the server to keep the stored key for this id.
+        const typedKey = document.getElementById('f_api_key').value.trim();
         const status = document.getElementById('f_api_status').value;
         const def = PROVIDER_DEFAULTS[prov] || { base_url: '', label: prov };
-        const nextNum = (currentData.rows?.length || 0) + 1;
-        const id = existing[0] || `K${String(nextNum).padStart(2, '0')}`;
+        const id = existing[0] || nextKeyId(rows);
         const nama = existing[1] || `${def.label} ${model || 'Chat'}`;
         const baseUrl = existing[4] || def.base_url;
-        const priority = existing[7] || String(nextNum);
+        const priority = existing[7] || String(rows.length + 1);
         const catatan = existing[8] || '';
-        row = [id, nama, prov, model, baseUrl, key, status, priority, catatan];
-      } else {
-        row = currentData.headers.map((_, i) => document.getElementById(`f_${i}`).value);
+        const row = [id, nama, prov, model, baseUrl, typedKey, status, priority, catatan];
+        if (isNew) rows.push(row); else rows[editingIdx] = row;
+
+        const result = await commitKeyBank(rows, 'Tersimpan aman di key bank.');
+        if (!result.ok) {
+          showToast(result.message, true);
+          return;
+        }
+        logActivity('data', isNew ? `Tambah data di ${KEY_BANK_TAB}` : `Edit data di ${KEY_BANK_TAB}`, `ID: ${id} (${prov} / ${model})`);
+        closeModal();
+        showToast(result.message);
+      } catch (err) {
+        showToast('Error: ' + (err.message || err), true);
+      } finally {
+        btn.disabled = false;
+        syncSaveBtnLabel();
       }
+    }
+
+    async function saveRow() {
+      if (activeTab === KEY_BANK_TAB) return saveKeyBankRow();
+      const btn = document.getElementById('saveBtn');
+      btn.disabled = true;
+      btn.textContent = 'Menyimpan...';
+      const row = currentData.headers.map((_, i) => document.getElementById(`f_${i}`).value);
 
       if (!localServerMode) {
         const rows = [...(currentData.rows || [])];
@@ -2850,12 +3250,12 @@
         updateKpis();
         renderTabs();
         renderTable();
-        logActivity('data', isNew ? `Tambah data di ${activeTab}` : `Edit data di ${activeTab}`, `ID: ${row[0] || '-'}${activeTab === '8_API_Keys' ? ` (${row[2]} / ${row[3]})` : ''}`);
+        logActivity('data', isNew ? `Tambah data di ${activeTab}` : `Edit data di ${activeTab}`, `ID: ${row[0] || '-'}`);
         closeModal();
         const synced = await syncWriteToGoogleSheets(activeTab, currentData.headers, rows);
         showToast(synced ? 'Tersimpan ke Google Sheets!' : 'Tersimpan di backoffice!');
         btn.disabled = false;
-        btn.textContent = 'Simpan ke Sheets';
+        syncSaveBtnLabel();
         return;
       }
       try {
@@ -2877,10 +3277,10 @@
         updateKpis();
         renderTabs();
       } catch (err) {
-        showToast('Error: ' + err.message);
+        showToast('Error: ' + err.message, true);
       } finally {
         btn.disabled = false;
-        btn.textContent = 'Simpan ke Sheets';
+        syncSaveBtnLabel();
       }
     }
 
@@ -2952,7 +3352,9 @@
         if (localServerMode) {
           const res = await fetch('/api/sync', { method: 'POST' });
           const data = await res.json();
+          const keptBank = keyBankLoaded ? allSheets[KEY_BANK_TAB] : null;
           allSheets = {};
+          if (keptBank) allSheets[KEY_BANK_TAB] = keptBank;
           updateSource(data.source, new Date().toISOString());
           meta.counts = data.counts;
         } else {
@@ -2964,9 +3366,15 @@
         renderTabs();
         if (activeTab === 'dashboard') {
           await renderDashboardCharts();
+        } else if (['activity', 'api_quota', 'chat_logs', 'faq_editor'].includes(activeTab)) {
+          // These views manage their own data.
         } else {
-          currentData = await fetchSheetData(activeTab);
-          renderTable();
+          if (activeTab === KEY_BANK_TAB && manual && getAdminToken()) await loadApiKeyBank();
+          // Key bank is never auto-prompted from the background timer.
+          if (activeTab !== KEY_BANK_TAB || keyBankLoaded) {
+            currentData = await fetchSheetData(activeTab);
+            renderTable();
+          }
         }
         if (manual) showToast(`Live synced (${formatClock(meta.synced_at)})`);
       } catch (err) {
