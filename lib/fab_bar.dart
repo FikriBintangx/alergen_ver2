@@ -56,7 +56,7 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
     with SingleTickerProviderStateMixin {
   static const double _pillHeight = 58;
   static const double _pillPad = 5;
-  static const double _padX = 14;
+  static const double _padX = 18;
   static const double _padY = 12;
   static const double _canvasHeight = _pillHeight + (_padY * 2);
   static const double _fabSize = 56;
@@ -217,42 +217,16 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
     final canvas = Canvas(recorder);
     canvas.scale(dpr, dpr);
 
+    // Draw ONLY crisp vector icons and labels on transparent canvas
+    // (outer container color lives in the shrinking frosted BackdropFilter behind it)
     final isDark = widget.isDark;
     final accent = widget.accentColor;
-    final pillRect = Rect.fromLTWH(_padX, _padY, pillW, _pillHeight);
-    final pillRRect = RRect.fromRectAndRadius(
-      pillRect,
-      const Radius.circular(_pillHeight / 2),
-    );
-
-    // Translucent glass pill body inside padded canvas (outside stays transparent)
-    final fillPaint = Paint()
-      ..shader = ui.Gradient.linear(
-        const Offset(0, _padY),
-        const Offset(0, _padY + _pillHeight),
-        [
-          isDark ? const Color(0xCC1C1E2B) : const Color(0xE0FFFFFF),
-          isDark ? const Color(0xBD12131C) : const Color(0xCCF3F4F8),
-        ],
-      );
-    canvas.drawRRect(pillRRect, fillPaint);
-
-    // Subtle crisp glass outline
-    final rimPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.0
-      ..color = isDark
-          ? Colors.white.withValues(alpha: 0.14)
-          : Colors.black.withValues(alpha: 0.06);
-    canvas.drawRRect(pillRRect.deflate(0.5), rimPaint);
-
-    // Draw crisp vector icons and labels inside the pill rect
     final count = widget.items.length;
     final innerW = pillW - (_pillPad * 2);
     final slotW = innerW / count;
     final inactiveColor = isDark
-        ? Colors.white.withValues(alpha: 0.65)
-        : const Color(0xFF5A566B);
+        ? Colors.white.withValues(alpha: 0.68)
+        : const Color(0xFF4C485C);
 
     for (var i = 0; i < count; i++) {
       final item = widget.items[i];
@@ -362,6 +336,14 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
     final shadowColor = isDark
         ? Colors.black.withValues(alpha: 0.44)
         : Colors.black.withValues(alpha: 0.11);
+    // Muted frosted container surface (swapped: dimmer/cooler than the bright active bubble)
+    final containerTop =
+        isDark ? const Color(0xD4101119) : const Color(0xCCE5E6EE);
+    final containerBot =
+        isDark ? const Color(0xCC0A0B11) : const Color(0xC2DBDCE6);
+    final containerRim = isDark
+        ? Colors.white.withValues(alpha: 0.12)
+        : Colors.black.withValues(alpha: 0.07);
     final fabFill = isDark
         ? const Color(0x9E14151F)
         : const Color(0xB8FFFFFF);
@@ -374,7 +356,7 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
     return SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(6, 0, 14, 2),
+        padding: const EdgeInsets.fromLTRB(4, 0, 12, 2),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -401,11 +383,11 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
                     }
 
                     final count = math.max(1, widget.items.length);
-                    final baseHalfW =
-                        (pillW - (_pillPad * 2)) / (count * 2.0);
-                    final halfW = baseHalfW + _press * 5.0 + _stretch;
-                    // At press = 1.0: halfH = 36 -> 72px vs shrunken 54px pill (protrudes ~9px offside top & bottom)
-                    final halfH = 24.0 + _press * 12.0 - _stretch * 0.15;
+                    final slotW = (pillW - (_pillPad * 2)) / count;
+                    // Wider horizontal pill bubble (elongated capsule at rest & while dragging)
+                    final halfW = (slotW * 0.58) + (_press * 9.0) + _stretch;
+                    // At press = 1.0: halfH = 35 -> 70px vs shrunken 54px pill (protrudes offside top & bottom)
+                    final halfH = 23.0 + (_press * 12.0) - (_stretch * 0.15);
 
                     return SizedBox(
                       width: canvasW,
@@ -414,7 +396,7 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
                         clipBehavior: Clip.none,
                         alignment: Alignment.center,
                         children: [
-                          // Shrinking frosted BackdropFilter + shadow behind the pill
+                          // Shrinking muted frosted outer container behind the bright lens
                           Transform.scale(
                             scale: shrinkScale,
                             child: Container(
@@ -436,7 +418,20 @@ class _LiquidGlassFabBarState extends State<LiquidGlassFabBar>
                                 child: BackdropFilter(
                                   filter: ui.ImageFilter.blur(
                                       sigmaX: 24, sigmaY: 24),
-                                  child: const SizedBox.expand(),
+                                  child: Container(
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(
+                                        color: containerRim,
+                                        width: 1,
+                                      ),
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [containerTop, containerBot],
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
