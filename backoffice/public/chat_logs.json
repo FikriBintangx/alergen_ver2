@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-10T04:34:25.101Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.8-flash",
+    "latencyMs": 5445,
+    "prompt": "Riwayat percakapan terakhir:\nPengguna: halo\nAlergiQ: Halo! Saya AlergiQ, asisten edukasi alergi kulit, makanan pemicu, dan bahan skincare. Ada keluhan atau pertanyaan yang ingin dibahas hari ini?\nPeng",
+    "reply": "Halo, mari kita telusuri bersama penyebab gatal di tangan kamu.\n\nGatal pada area tangan sering kali berkaitan dengan beberapa kondisi berikut:\n• Dermatitis Kontak Iritan: Akibat kontak langsung dengan"
+  },
+  {
     "ts": "2026-12-10T04:34:10.266Z",
     "status": "OK",
     "provider": "gemini",
