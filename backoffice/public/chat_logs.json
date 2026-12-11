@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-11T17:33:27.209Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.5-flash",
+    "latencyMs": 16074,
+    "prompt": "Analisis data pasien berikut dan hasilkan kemungkinan jenis alergi dalam format JSON MURNI (tanpa markdown, tanpa penjelasan di luar JSON).\n\nDATA PASIEN:\n- Gejala: Mual / muntah\n- Usia: 25\n- Gender: L",
+    "reply": "{\"results\":[{\"type\":\"debu\",\"probability\":60,\"reason\":\"Pemicu yang dicurigai adalah debu, meskipun mual/muntah bukan gejala umum alergi debu (lebih sering respiratorik/kulit).\"},{\"type\":\"kontak\",\"proba"
+  },
+  {
     "ts": "2026-12-10T12:21:27.614Z",
     "status": "FAIL",
     "provider": "gemini",
