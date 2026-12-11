@@ -1,5 +1,14 @@
 [
   {
+    "ts": "2026-12-11T17:33:33.386Z",
+    "status": "OK",
+    "provider": "gemini",
+    "model": "gemini-3.5-flash",
+    "latencyMs": 15993,
+    "prompt": "Analisis data pasien berikut dan hasilkan kemungkinan jenis alergi dalam format JSON MURNI (tanpa markdown, tanpa penjelasan di luar JSON).\n\nDATA PASIEN:\n- Gejala: Mual / muntah\n- Usia: 25\n- Gender: L",
+    "reply": "{\"results\":[{\"type\":\"makanan\",\"probability\":75,\"reason\":\"Gejala sistemik seperti mual dan muntah sering berhubungan dengan Reaksi Alergi Makanan (IgE-mediated atau non-IgE).\"},{\"type\":\"kontak\",\"probab"
+  },
+  {
     "ts": "2026-12-11T17:33:27.209Z",
     "status": "OK",
     "provider": "gemini",
