@@ -19,7 +19,7 @@ async function readFaq() {
   const ghToken = String(process.env.GITHUB_TOKEN || '').trim();
   if (ghToken) {
     try {
-      const resp = await fetch(`https://api.github.com/repos/${REPO}/contents/${FAQ_PATH}`, {
+      const resp = await fetch(`https://api.github.com/repos/${REPO}/contents/${FAQ_PATH}?ref=main`, {
         cache: 'no-store',
         headers: {
           Authorization: `Bearer ${ghToken}`,
@@ -67,8 +67,8 @@ module.exports = async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(200).end();
 
   if (req.method === 'GET') {
-    const { items } = await readFaq();
-    return res.status(200).json({ ok: true, items });
+    const { items, sha } = await readFaq();
+    return res.status(200).json({ ok: true, items, revision: sha || null });
   }
 
   if (req.method !== 'POST') {
@@ -80,11 +80,14 @@ module.exports = async function handler(req, res) {
   const items = Array.isArray(body.items) ? body.items : null;
   if (!items) return res.status(400).json({ ok: false, message: 'items wajib berupa array' });
 
+  if (items.some((it) => !it || typeof it.label !== 'string' || !it.label.trim())) {
+    return res.status(400).json({ ok: false, message: 'Lengkapi label setiap FAQ atau hapus baris kosong.' });
+  }
   const clean = items
     .map((it, idx) => ({
       id: String(it.id || `F${String(idx + 1).padStart(2, '0')}`).trim(),
       label: String(it.label || '').trim(),
-      prompt: String(it.prompt || it.label || '').trim(),
+      prompt: String(it.prompt || '').trim() || it.label.trim(),
       answer: String(it.answer || '').trim(),
     }))
     .filter((it) => it.label && it.prompt);
@@ -97,6 +100,9 @@ module.exports = async function handler(req, res) {
   try {
     const apiUrl = `https://api.github.com/repos/${REPO}/contents/${FAQ_PATH}`;
     const { sha } = await readFaq();
+    if (!sha || body.revision !== sha) {
+      return res.status(409).json({ ok: false, message: 'Versi FAQ belum terverifikasi atau sudah berubah. Muat ulang sebelum menyimpan.' });
+    }
     const putResp = await fetch(apiUrl, {
       method: 'PUT',
       headers: {
@@ -113,7 +119,9 @@ module.exports = async function handler(req, res) {
       }),
     });
     if (putResp.ok) {
-      return res.status(200).json({ ok: true, items: clean, message: 'FAQ tersimpan & live di aplikasi!' });
+      const saved = await putResp.json();
+      return res.status(200).json({ ok: true, items: clean, revision: saved.content?.sha,
+        message: 'FAQ tersimpan. Buka ulang tab chat untuk memuat perubahan.' });
     }
     const errText = await putResp.text();
     return res.status(200).json({ ok: false, message: `GitHub ${putResp.status}: ${errText.slice(0, 120)}` });

@@ -1,14 +1,16 @@
 name: alergiq
 description: AlergiQ - Identifikasi alergi dengan AI
 publish_to: 'none'
-version: 1.0.0+1
+version: 2.3.0+9
 
 environment:
-  sdk: '>=3.4.0 <4.0.0'
+  sdk: '>=3.5.0 <4.0.0'
+  flutter: '>=3.41.0'
 
 dependencies:
   flutter:
     sdk: flutter
+  liquid_glass_widgets: ^1.31.0
   http: ^1.2.0
   image_picker: ^1.1.2
   sqflite: ^2.3.3
@@ -18,6 +20,7 @@ dependencies:
   google_mlkit_text_recognition: ^0.14.0
 
 dev_dependencies:
+  sqflite_common_ffi: 2.3.6
   flutter_test:
     sdk: flutter
   flutter_lints: ^4.0.0
@@ -28,3 +31,4 @@ flutter:
     - assets/data/
   shaders:
     - shaders/liquid_glass_fabbar.frag
+    - shaders/backdrop_refract.frag

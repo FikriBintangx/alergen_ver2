@@ -6,6 +6,7 @@ import 'package:image_picker/image_picker.dart';
 
 import 'allergen_matcher.dart';
 import 'backoffice_ai.dart';
+import 'dot_ui.dart';
 import 'local_db.dart';
 import 'native_ui.dart';
 import 'theme.dart';
@@ -589,21 +590,13 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
               padding: const EdgeInsets.fromLTRB(
                   20, 8, 20, AppTheme.navBarClearance),
               sliver: SliverList.list(children: [
-                SegmentedButton<ScanMode>(
-                  segments: const [
-                    ButtonSegment(
-                      value: ScanMode.food,
-                      label: Text('Makanan (BPOM)'),
-                      icon: Icon(Icons.restaurant_outlined, size: 18),
-                    ),
-                    ButtonSegment(
-                      value: ScanMode.skincare,
-                      label: Text('Skincare (INCI)'),
-                      icon: Icon(Icons.spa_outlined, size: 18),
-                    ),
-                  ],
-                  selected: {_mode},
-                  onSelectionChanged: (s) => _switchMode(s.first),
+                DotModePicker(
+                  first: 'Makanan (BPOM)',
+                  second: 'Skincare (INCI)',
+                  selected: isFood ? 0 : 1,
+                  onSelect: (i) => _switchMode(
+                    i == 0 ? ScanMode.food : ScanMode.skincare,
+                  ),
                 ),
                 const SizedBox(height: 14),
                 Text(
@@ -638,20 +631,21 @@ class _ScanLabelScreenState extends State<ScanLabelScreen> {
                 const SizedBox(height: 14),
                 Row(children: [
                   Expanded(
-                    child: ElevatedButton.icon(
+                    child: DotGlassAction(
+                      primary: true,
                       onPressed:
                           _busy ? null : () => _scan(ImageSource.camera),
-                      icon: const Icon(Icons.camera_alt_outlined, size: 18),
-                      label: const Text('Kamera'),
+                      icon: Icons.camera_alt_outlined,
+                      label: 'Kamera',
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: OutlinedButton.icon(
+                    child: DotGlassAction(
                       onPressed:
                           _busy ? null : () => _scan(ImageSource.gallery),
-                      icon: const Icon(Icons.photo_outlined, size: 18),
-                      label: const Text('Galeri'),
+                      icon: Icons.photo_outlined,
+                      label: 'Galeri',
                     ),
                   ),
                 ]),

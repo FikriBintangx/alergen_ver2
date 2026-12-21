@@ -5,42 +5,32 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'backoffice_ai.dart';
 import 'cat_mascot.dart';
-import 'local_db.dart';
+import 'chat_controller.dart';
+import 'chat_history.dart';
+import 'chat_store.dart';
+import 'data_loader.dart';
+import 'dot_ui.dart';
 import 'native_ui.dart';
 import 'rag_service.dart';
 import 'theme.dart';
 
 /// Chatbot "Tanya AlergiQ" — Hybrid AI Online + Offline Local Dataset KB.
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key});
+  const ChatScreen(
+      {super.key,
+      required this.chats,
+      required this.onHistory,
+      this.active = true});
+  final bool active;
+  final ChatController chats;
+  final VoidCallback onHistory;
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
-}
-
-class _SourceRef {
-  final String title;
-  final String? url;
-  final String? subtitle;
-  const _SourceRef({required this.title, this.url, this.subtitle});
-}
-
-class _Msg {
-  final bool user;
-  final String text;
-  final List<_SourceRef> sources;
-  final String? engine; // 'ai' | 'dataset'
-  final bool animate;
-  _Msg({
-    required this.user,
-    required this.text,
-    this.sources = const [],
-    this.engine,
-    this.animate = false,
-  });
 }
 
 class _StarterItem {
@@ -53,13 +43,15 @@ class _StarterItem {
 }
 
 class _ChatScreenState extends State<ChatScreen>
-    with SingleTickerProviderStateMixin {
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
   final _ctrl = TextEditingController();
   final _scroll = ScrollController();
   final _rag = RagService();
 
-  final List<_Msg> _msgs = [];
-  bool _loading = false;
+  List<ChatMessage> get _msgs => widget.chats.messages;
+  bool get _loading => widget.chats.waiting;
+  int? _shownId;
+  int _shownCount = 0;
   bool _aiOnline = false;
   bool _showScrollToBottom = false;
   late final AnimationController _mascotAnim;
@@ -98,9 +90,37 @@ class _ChatScreenState extends State<ChatScreen>
       duration: const Duration(milliseconds: 2600),
     );
     _scroll.addListener(_onScroll);
-    _loadHistory();
-    _loadFaq();
-    _checkAiOnline();
+    widget.chats.addListener(_onConversation);
+    _shownId = widget.chats.id;
+    _shownCount = _msgs.length;
+    if (_msgs.isNotEmpty) _scrollDown(immediate: true);
+    _restore();
+    WidgetsBinding.instance.addObserver(this);
+    _refreshChat();
+  }
+
+  @override
+  void didUpdateWidget(ChatScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.active && !oldWidget.active) _refreshChat();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && widget.active) _refreshChat();
+  }
+
+  bool _syncing = false;
+  Future<void> _refreshChat() async {
+    if (_syncing || !widget.active) return;
+    _syncing = true;
+    try {
+      await Future.wait([_loadFaq(), _checkAiOnline(), AllergenData.load()]);
+    } catch (_) {
+      // Retain existing prompts and local data during network failures.
+    } finally {
+      _syncing = false;
+    }
   }
 
   void _onScroll() {
@@ -131,9 +151,9 @@ class _ChatScreenState extends State<ChatScreen>
               '${BackofficeAi.baseUrl}/api/faq?_cb=${DateTime.now().millisecondsSinceEpoch}'))
           .timeout(const Duration(seconds: 6));
       if (resp.statusCode != 200) return;
-      final data = jsonDecode(resp.body);
-      final items = data is Map ? data['items'] : null;
-      if (items is! List || items.isEmpty) return;
+      final data = jsonDecode(utf8.decode(resp.bodyBytes));
+      final items = data is Map && data['ok'] == true ? data['items'] : null;
+      if (items is! List) return;
       const icons = [
         Icons.auto_awesome_outlined,
         Icons.spa_outlined,
@@ -152,44 +172,53 @@ class _ChatScreenState extends State<ChatScreen>
             loaded.add(_StarterItem(
               icons[i % icons.length],
               label,
-              prompt,
+              prompt.isEmpty ? label : prompt,
               answer.isNotEmpty ? answer : null,
             ));
           }
         }
       }
-      if (loaded.isNotEmpty && mounted) {
+      if (loaded.length == items.length && mounted) {
         setState(() => _starterPrompts = loaded);
       }
     } catch (_) {}
   }
 
-  Future<void> _loadHistory() async {
+  Future<void> _restore() async {
     try {
-      final rows = await LocalDb.listChatMessages(limit: 100);
-      if (!mounted || rows.isEmpty) return;
-      setState(() {
-        _msgs
-          ..clear()
-          ..addAll(rows.map((r) {
-            final isUser = (r['role'] as String?) == 'user';
-            return _Msg(
-              user: isUser,
-              text: (r['text'] as String?) ?? '',
-              engine: isUser ? null : 'dataset',
-            );
-          }));
-      });
-      _scrollDown();
-    } catch (_) {}
+      await widget.chats.restore();
+    } catch (_) {
+      if (mounted) showFloatingToast(context, 'Riwayat belum bisa dimuat');
+    }
   }
 
-  Future<void> _clearHistory() async {
-    AppHaptics.light();
-    await LocalDb.clearChatMessages();
-    if (!mounted) return;
-    _resetFollowUpState();
-    setState(() => _msgs.clear());
+  void _onConversation() {
+    final switched = _shownId != widget.chats.id;
+    final changed = _shownCount != _msgs.length;
+    if (switched) {
+      _shownId = widget.chats.id;
+      _ctrl.clear();
+      _resetFollowUpState();
+      _showScrollToBottom = false;
+    }
+    _shownCount = _msgs.length;
+    setState(() {});
+    if ((switched || changed) && _msgs.isNotEmpty) {
+      _scrollDown(immediate: switched);
+    }
+  }
+
+  void _startChat() {
+    FocusScope.of(context).unfocus();
+    AppHaptics.selection();
+    _ctrl.clear();
+    widget.chats.open(null);
+    _refreshChat();
+  }
+
+  void _clearHistory() {
+    final id = widget.chats.id;
+    if (id != null) confirmChatDelete(context, widget.chats, id);
   }
 
   void _resetFollowUpState() {
@@ -204,7 +233,9 @@ class _ChatScreenState extends State<ChatScreen>
 
   @override
   void dispose() {
+    widget.chats.removeListener(_onConversation);
     _scroll.removeListener(_onScroll);
+    WidgetsBinding.instance.removeObserver(this);
     _mascotAnim.dispose();
     _ctrl.dispose();
     _scroll.dispose();
@@ -215,67 +246,71 @@ class _ChatScreenState extends State<ChatScreen>
     super.dispose();
   }
 
-  Future<void> _send([String? preset]) async {
+  Future<void> _send([String? preset, String? instantAnswer]) async {
     final q = (preset ?? _ctrl.text).trim();
-    if (q.isEmpty || _loading) return;
+    if (q.isEmpty || !widget.chats.canSend) return;
     AppHaptics.light();
+    final offline = !_aiOnline;
+    final history = offline || (instantAnswer?.isNotEmpty ?? false)
+        ? null
+        : widget.chats.recentHistory;
     if (preset == null) _ctrl.clear();
     _resetFollowUpState();
-    setState(() {
-      _msgs.add(_Msg(user: true, text: q));
-      _loading = true;
-    });
-    LocalDb.saveChatMessage('user', q);
-    _scrollDown();
     try {
-      final ans = await _rag.ask(q, forceOffline: !_aiOnline);
-      LocalDb.saveChatMessage('assistant', ans.answer);
-      if (!mounted) return;
-      final parsedSources = ans.sources.map((s) {
-        final type = (s['type'] ?? '').toString().trim();
-        final section = (s['section'] ?? '').toString().trim();
-        final title = (s['title'] ?? '').toString().trim();
-        final url = (s['url'] ?? '').toString().trim();
-        final label = title.isNotEmpty
-            ? title
-            : [type, section].where((e) => e.isNotEmpty).join(' / ');
-        final sub = title.isNotEmpty && (type.isNotEmpty || section.isNotEmpty)
-            ? [type, section].where((e) => e.isNotEmpty).join(' · ')
-            : null;
-        return _SourceRef(
-          title: label.isNotEmpty ? label : 'Dataset Lokal AlergiQ',
-          url: url.isNotEmpty ? url : null,
-          subtitle: sub,
-        );
-      }).toList();
-      setState(() {
-        _msgs.add(_Msg(
+      await widget.chats.send(q, () async {
+        if (instantAnswer != null && instantAnswer.isNotEmpty) {
+          return ChatMessage(
+            user: false,
+            text: instantAnswer,
+            sources: const [ChatSource(title: 'FAQ Instan Backoffice')],
+            engine: 'faq',
+            animate: true,
+          );
+        }
+        final ans = await _rag.ask(q, forceOffline: offline, history: history);
+        final parsedSources = ans.sources.map((s) {
+          final type = (s['type'] ?? '').toString().trim();
+          final section = (s['section'] ?? '').toString().trim();
+          final title = (s['title'] ?? '').toString().trim();
+          final url = (s['url'] ?? '').toString().trim();
+          final label = title.isNotEmpty
+              ? title
+              : [type, section].where((e) => e.isNotEmpty).join(' / ');
+          final sub =
+              title.isNotEmpty && (type.isNotEmpty || section.isNotEmpty)
+                  ? [type, section].where((e) => e.isNotEmpty).join(' · ')
+                  : null;
+          return ChatSource(
+            title: label.isNotEmpty ? label : 'Dataset Lokal AlergiQ',
+            url: url.isNotEmpty ? url : null,
+            subtitle: sub,
+          );
+        }).toList();
+        return ChatMessage(
           user: false,
           text: ans.answer,
           engine: ans.engine,
           sources: parsedSources,
           animate: true,
-        ));
+        );
       });
     } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _msgs.add(_Msg(
-          user: false,
-          text: 'Maaf, gagal memproses pertanyaan. Coba lagi sebentar ya.',
-          engine: 'dataset',
-          animate: true,
-        ));
-      });
-    } finally {
-      if (mounted) setState(() => _loading = false);
-      _scrollDown();
+      if (mounted) showFloatingToast(context, 'Pesan belum bisa disimpan');
     }
   }
 
-  void _scrollDown() {
+  void _scrollDown({bool immediate = false, int retries = 3}) {
+    final id = widget.chats.id;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scroll.hasClients) {
+      if (mounted && widget.chats.id == id && _scroll.hasClients) {
+        if (immediate) {
+          // ListView memperkirakan tinggi pesan yang belum selesai dirender.
+          if (_scroll.position.extentAfter > 1) {
+            _scroll.jumpTo(_scroll.position.maxScrollExtent);
+            if (retries > 0) _scrollDown(immediate: true, retries: retries - 1);
+          }
+          return;
+        }
         _scroll.animateTo(
           _scroll.position.maxScrollExtent,
           duration: const Duration(milliseconds: 240),
@@ -285,46 +320,24 @@ class _ChatScreenState extends State<ChatScreen>
     });
   }
 
-  Widget _buildWelcomeState() {
+  Widget _buildWelcomeState(double topInset) {
     return SingleChildScrollView(
       physics: const BouncingScrollPhysics(),
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      padding: const EdgeInsets.fromLTRB(22, 28, 22, 20),
+      padding: EdgeInsets.fromLTRB(18, topInset + 20, 18, 12),
       child: Column(
         children: [
-          const SizedBox(height: 12),
-          ExcludeSemantics(
-            child: AnimatedBuilder(
-              animation: _mascotAnim,
-              builder: (_, child) {
-                if (!_aiOnline) return child!;
-                final t = Curves.easeInOutSine.transform(_mascotAnim.value);
-                final dy = (t - 0.5) * -10.0;
-                final scale = 0.98 + t * 0.06;
-                final angle = (t - 0.5) * 0.08;
-                return Transform.translate(
-                  offset: Offset(0, dy),
-                  child: Transform.rotate(
-                    angle: angle,
-                    child: Transform.scale(scale: scale, child: child),
-                  ),
-                );
-              },
-              child: const CatMascot(size: 76),
-            ),
-          ),
-          const SizedBox(height: 16),
           Text(
             'Ada yang ingin ditanyakan?',
             textAlign: TextAlign.center,
             style: TextStyle(
               color: AppTheme.text,
-              fontSize: 20,
+              fontSize: 17,
               fontWeight: FontWeight.w700,
               letterSpacing: -0.3,
             ),
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 4),
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 300),
             child: Text(
@@ -332,51 +345,50 @@ class _ChatScreenState extends State<ChatScreen>
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: AppTheme.muted,
-                fontSize: 13,
-                height: 1.45,
+                fontSize: 12.5,
+                height: 1.35,
               ),
             ),
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
           ...List.generate(_starterPrompts.length, (i) {
             final item = _starterPrompts[i];
             return Padding(
               padding: EdgeInsets.only(
-                  bottom: i == _starterPrompts.length - 1 ? 0 : 12),
+                  bottom: i == _starterPrompts.length - 1 ? 0 : 8),
               child: TapScale(
                 onTap: () => _handleStarterTap(item),
                 child: Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 14, vertical: 12),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
                   decoration: BoxDecoration(
                     color: AppTheme.surface,
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: AppTheme.borderSubtle),
+                    borderRadius: BorderRadius.circular(18),
                   ),
                   child: Row(
                     children: [
                       Container(
-                        width: 34,
-                        height: 34,
+                        width: 28,
+                        height: 28,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: AppTheme.accent.withOpacity(0.14),
-                          borderRadius: BorderRadius.circular(10),
+                          color: AppTheme.surface2,
+                          shape: BoxShape.circle,
                         ),
                         child: Icon(
                           item.icon,
-                          size: 18,
+                          size: 15,
                           color: AppTheme.accent,
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 9),
                       Expanded(
                         child: Text(
                           item.text,
                           style: TextStyle(
                             color: AppTheme.text,
-                            fontSize: 13.5,
+                            fontSize: 12.5,
                             fontWeight: FontWeight.w500,
                             height: 1.3,
                           ),
@@ -385,7 +397,7 @@ class _ChatScreenState extends State<ChatScreen>
                       const SizedBox(width: 8),
                       Icon(
                         Icons.arrow_forward_ios_rounded,
-                        size: 13,
+                        size: 11,
                         color: AppTheme.muted,
                       ),
                     ],
@@ -399,27 +411,27 @@ class _ChatScreenState extends State<ChatScreen>
     );
   }
 
-  Widget _buildFormattedBody(_Msg msg, int msgIdx) {
+  Widget _buildFormattedBody(ChatMessage msg, int msgIdx) {
     if (msg.user) {
       return Text(
         msg.text,
         style: TextStyle(
-          color: AppTheme.text,
+          color: AppTheme.onBrand,
           fontSize: 14,
-          fontWeight: FontWeight.w500,
-          height: 1.5,
+          fontWeight: FontWeight.w400,
+          height: 1.35,
         ),
       );
     }
 
     return _TypewriterRichAnswer(
-      key: ValueKey('ans_$msgIdx'),
+      key: ValueKey('ans_${widget.chats.id}_$msgIdx'),
       text: msg.text,
       animate: msg.animate,
     );
   }
 
-  void _showMessageContextMenu(_Msg msg) {
+  void _showMessageContextMenu(ChatMessage msg) {
     AppHaptics.medium();
     showModalBottomSheet<void>(
       context: context,
@@ -496,10 +508,7 @@ class _ChatScreenState extends State<ChatScreen>
       final line = raw.trim();
       final match = bulletRe.firstMatch(line);
       if (match != null) {
-        final q = match
-            .group(1)!
-            .replaceAll(RegExp(r'\*\*|__|`'), '')
-            .trim();
+        final q = match.group(1)!.replaceAll(RegExp(r'\*\*|__|`'), '').trim();
         if (q.isNotEmpty) {
           questions.add(q);
         }
@@ -516,8 +525,10 @@ class _ChatScreenState extends State<ChatScreen>
     if (parenMatch != null) {
       final rawOpts = parenMatch
           .group(1)!
-          .replaceFirst(RegExp(r'^(?:misal(?:nya)?|seperti|contoh)\s*:?\s*',
-              caseSensitive: false), '')
+          .replaceFirst(
+              RegExp(r'^(?:misal(?:nya)?|seperti|contoh)\s*:?\s*',
+                  caseSensitive: false),
+              '')
           .split(RegExp(r',|\s+atau\s+|/'))
           .map((e) => e.trim())
           .where((e) => e.length >= 2 && e.length <= 24)
@@ -597,12 +608,11 @@ class _ChatScreenState extends State<ChatScreen>
     if (_followUpDismissed) return const SizedBox.shrink();
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.fromLTRB(14, 11, 14, 12),
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
       decoration: BoxDecoration(
         color: AppTheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppTheme.borderSubtle),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -613,7 +623,7 @@ class _ChatScreenState extends State<ChatScreen>
               Icon(
                 Icons.tune_rounded,
                 size: 14,
-                color: AppTheme.accent,
+                color: AppTheme.brand,
               ),
               const SizedBox(width: 6),
               Expanded(
@@ -644,34 +654,94 @@ class _ChatScreenState extends State<ChatScreen>
             ],
           ),
           const SizedBox(height: 8),
-          for (var qi = 0; qi < questions.length; qi++) ...[
-            if (qi > 0) const SizedBox(height: 10),
-            Text(
-              questions.length > 1 ? '${qi + 1}. ${questions[qi]}' : questions[qi],
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: AppTheme.muted,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w500,
-                height: 1.35,
-              ),
+          Flexible(
+            child: SingleChildScrollView(
+              primary: false,
+              child: _buildFollowUpChoices(questions),
             ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 6,
-              children: [
-                ..._choicesForQuestion(questions[qi]).map((choice) {
-                  final selected = _selectedFollowUps[qi] == choice;
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFollowUpChoices(List<String> questions) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (var qi = 0; qi < questions.length; qi++) ...[
+          if (qi > 0) const SizedBox(height: 10),
+          Text(
+            questions.length > 1
+                ? '${qi + 1}. ${questions[qi]}'
+                : questions[qi],
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: AppTheme.muted,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              ..._choicesForQuestion(questions[qi]).map((choice) {
+                final selected = _selectedFollowUps[qi] == choice;
+                return GestureDetector(
+                  onTap: () {
+                    AppHaptics.selection();
+                    setState(() {
+                      if (selected) {
+                        _selectedFollowUps.remove(qi);
+                      } else {
+                        _selectedFollowUps[qi] = choice;
+                      }
+                    });
+                    _syncFollowUpToInput(questions);
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 140),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: AppTheme.surface2,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(
+                        color: selected ? AppTheme.brand : Colors.transparent,
+                      ),
+                    ),
+                    child: Text(
+                      choice,
+                      style: TextStyle(
+                        color: selected ? AppTheme.brand : AppTheme.text,
+                        fontSize: 11.5,
+                        fontWeight:
+                            selected ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                  ),
+                );
+              }),
+              Builder(
+                builder: (_) {
+                  final isOther = _selectedFollowUps[qi] == '__other__';
                   return GestureDetector(
                     onTap: () {
                       AppHaptics.selection();
                       setState(() {
-                        if (selected) {
+                        if (isOther) {
                           _selectedFollowUps.remove(qi);
                         } else {
-                          _selectedFollowUps[qi] = choice;
+                          _selectedFollowUps[qi] = '__other__';
+                          _otherFollowUpCtrls.putIfAbsent(
+                            qi,
+                            () => TextEditingController(),
+                          );
                         }
                       });
                       _syncFollowUpToInput(questions);
@@ -679,118 +749,67 @@ class _ChatScreenState extends State<ChatScreen>
                     child: AnimatedContainer(
                       duration: const Duration(milliseconds: 140),
                       padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
+                          horizontal: 14, vertical: 9),
                       decoration: BoxDecoration(
-                        color: selected
-                            ? AppTheme.accent.withOpacity(0.14)
-                            : AppTheme.bg,
+                        color: AppTheme.surface2,
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
-                          color: selected
-                              ? AppTheme.accent
-                              : AppTheme.borderSubtle,
+                          color: isOther ? AppTheme.brand : Colors.transparent,
                         ),
                       ),
                       child: Text(
-                        choice,
+                        'Lainnya...',
                         style: TextStyle(
-                          color: selected ? AppTheme.accent : AppTheme.text,
+                          color: isOther ? AppTheme.brand : AppTheme.muted,
                           fontSize: 11.5,
                           fontWeight:
-                              selected ? FontWeight.w700 : FontWeight.w500,
+                              isOther ? FontWeight.w700 : FontWeight.w500,
                         ),
                       ),
                     ),
                   );
-                }),
-                Builder(
-                  builder: (_) {
-                    final isOther = _selectedFollowUps[qi] == '__other__';
-                    return GestureDetector(
-                      onTap: () {
-                        AppHaptics.selection();
-                        setState(() {
-                          if (isOther) {
-                            _selectedFollowUps.remove(qi);
-                          } else {
-                            _selectedFollowUps[qi] = '__other__';
-                            _otherFollowUpCtrls.putIfAbsent(
-                              qi,
-                              () => TextEditingController(),
-                            );
-                          }
-                        });
-                        _syncFollowUpToInput(questions);
-                      },
-                      child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 140),
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: isOther
-                              ? AppTheme.accent.withOpacity(0.14)
-                              : AppTheme.bg,
-                          borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: isOther
-                                ? AppTheme.accent
-                                : AppTheme.borderSubtle,
-                          ),
-                        ),
-                        child: Text(
-                          'Lainnya...',
-                          style: TextStyle(
-                            color: isOther ? AppTheme.accent : AppTheme.muted,
-                            fontSize: 11.5,
-                            fontWeight:
-                                isOther ? FontWeight.w700 : FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-            if (_selectedFollowUps[qi] == '__other__') ...[
-              const SizedBox(height: 6),
-              TextField(
-                controller: _otherFollowUpCtrls.putIfAbsent(
-                  qi,
-                  () => TextEditingController(),
-                ),
-                onChanged: (_) => _syncFollowUpToInput(questions),
-                style: TextStyle(color: AppTheme.text, fontSize: 12.5),
-                decoration: InputDecoration(
-                  hintText: 'Tulis jawaban singkat...',
-                  hintStyle: TextStyle(color: AppTheme.muted, fontSize: 12),
-                  isDense: true,
-                  filled: true,
-                  fillColor: AppTheme.bg,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: AppTheme.borderSubtle),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: AppTheme.borderSubtle),
-                  ),
-                  focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(10),
-                    borderSide: BorderSide(color: AppTheme.accent),
-                  ),
-                ),
+                },
               ),
             ],
+          ),
+          if (_selectedFollowUps[qi] == '__other__') ...[
+            const SizedBox(height: 6),
+            TextField(
+              controller: _otherFollowUpCtrls.putIfAbsent(
+                qi,
+                () => TextEditingController(),
+              ),
+              onChanged: (_) => _syncFollowUpToInput(questions),
+              style: TextStyle(color: AppTheme.text, fontSize: 12.5),
+              decoration: InputDecoration(
+                hintText: 'Tulis jawaban singkat...',
+                hintStyle: TextStyle(color: AppTheme.muted, fontSize: 12),
+                isDense: true,
+                filled: true,
+                fillColor: AppTheme.bg,
+                contentPadding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(color: AppTheme.borderSubtle),
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(color: AppTheme.borderSubtle),
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(10),
+                  borderSide: BorderSide(color: AppTheme.accent),
+                ),
+              ),
+            ),
           ],
         ],
-      ),
+      ],
     );
   }
 
-  void _showSourcesSheet(List<_SourceRef> sources) {
+  void _showSourcesSheet(List<ChatSource> sources) {
     HapticFeedback.lightImpact();
     showModalBottomSheet<void>(
       context: context,
@@ -977,33 +996,26 @@ class _ChatScreenState extends State<ChatScreen>
     );
   }
 
-  Widget _buildMessageList(double screenW) {
+  Widget _buildMessageList(double screenW, double topInset) {
     return Stack(
       children: [
         ListView.builder(
           controller: _scroll,
           physics: const BouncingScrollPhysics(),
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 16),
+          padding: EdgeInsets.fromLTRB(16, topInset + 10, 16, 10),
           itemCount: 1 + _msgs.length + (_loading ? 1 : 0),
           itemBuilder: (context, i) {
             if (i == 0) {
               return Center(
                 child: Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: AppTheme.surface,
-                    borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: AppTheme.borderSubtle),
-                  ),
+                  margin: const EdgeInsets.only(bottom: 12, top: 4),
                   child: Text(
-                    'Hari ini',
+                    chatDate(_msgs.first.time, DateTime.now()),
                     style: TextStyle(
                       color: AppTheme.muted,
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w600,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
                       letterSpacing: 0.1,
                     ),
                   ),
@@ -1018,121 +1030,124 @@ class _ChatScreenState extends State<ChatScreen>
               );
             }
             final m = _msgs[msgIdx];
+            final showDate = msgIdx > 0 &&
+                !DateUtils.isSameDay(m.time, _msgs[msgIdx - 1].time);
             final maxW =
-                (m.user ? screenW * 0.78 : screenW * 0.88).clamp(220.0, 560.0);
-            return Align(
+                (m.user ? screenW * 0.75 : screenW * 0.84).clamp(220.0, 560.0);
+            final bubble = Align(
               alignment: m.user ? Alignment.centerRight : Alignment.centerLeft,
               child: GestureDetector(
                 onLongPress: () => _showMessageContextMenu(m),
                 child: Container(
-                  margin: const EdgeInsets.only(bottom: 16),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: m.user
+                      ? const EdgeInsets.symmetric(horizontal: 14, vertical: 9)
+                      : const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 11),
                   constraints: BoxConstraints(maxWidth: maxW),
                   decoration: BoxDecoration(
                     color: m.user ? AppTheme.bubble : AppTheme.surface,
-                    border: Border.all(
-                      color: m.user
-                          ? AppTheme.accent.withOpacity(.28)
-                          : AppTheme.borderSubtle,
-                    ),
-                    borderRadius: BorderRadius.only(
-                      topLeft: const Radius.circular(18),
-                      topRight: const Radius.circular(18),
-                      bottomLeft: Radius.circular(m.user ? 18 : 4),
-                      bottomRight: Radius.circular(m.user ? 4 : 18),
-                    ),
+                    // Bubble bulat penuh ala Dot, tanpa border.
+                    borderRadius: BorderRadius.circular(20),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildFormattedBody(m, msgIdx),
-                    if (!m.user && m.engine != null) ...[
-                      const SizedBox(height: 14),
-                      Container(
-                        padding: const EdgeInsets.only(top: 8),
-                        decoration: BoxDecoration(
-                          border: Border(
-                            top: BorderSide(color: AppTheme.borderSubtle),
+                      if (!m.user && m.engine != null) ...[
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.only(top: 6),
+                          decoration: BoxDecoration(
+                            border: Border(
+                              top: BorderSide(color: AppTheme.borderSubtle),
+                            ),
                           ),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  m.engine == 'ai'
-                                      ? Icons.auto_awesome
-                                      : Icons.menu_book_outlined,
-                                  size: 13,
-                                  color: m.engine == 'ai'
-                                      ? AppTheme.accent
-                                      : AppTheme.success,
-                                ),
-                                const SizedBox(width: 5),
-                                Flexible(
-                                  child: Text(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
                                     m.engine == 'ai'
-                                        ? 'Dijawab oleh AI Online'
-                                        : 'Dijawab berdasarkan jurnal dan sumber di bawah ini',
-                                    style: TextStyle(
-                                      color: m.engine == 'ai'
-                                          ? AppTheme.accent
-                                          : AppTheme.success,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w600,
+                                        ? Icons.auto_awesome
+                                        : Icons.menu_book_outlined,
+                                    size: 13,
+                                    color: m.engine == 'ai'
+                                        ? AppTheme.brand
+                                        : AppTheme.muted,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      switch (m.engine) {
+                                        'ai' => 'Dijawab oleh AI Online',
+                                        'faq' => 'FAQ AlergiQ',
+                                        'smalltalk' => 'AlergiQ',
+                                        'web_dataset' => 'Dataset online',
+                                        _ => 'Dataset lokal',
+                                      },
+                                      style: TextStyle(
+                                        color: AppTheme.muted,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (m.sources.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                GestureDetector(
+                                  onTap: () => _showSourcesSheet(m.sources),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 5),
+                                    decoration: BoxDecoration(
+                                      color: AppTheme.surface2,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          'cc · ${m.sources.length} sumber',
+                                          style: TextStyle(
+                                            color: AppTheme.accent,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 3),
+                                        Icon(
+                                          Icons.chevron_right_rounded,
+                                          size: 14,
+                                          color: AppTheme.accent,
+                                        ),
+                                      ],
                                     ),
                                   ),
                                 ),
                               ],
-                            ),
-                            if (m.sources.isNotEmpty) ...[
-                              const SizedBox(height: 8),
-                              GestureDetector(
-                                onTap: () => _showSourcesSheet(m.sources),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 5),
-                                  decoration: BoxDecoration(
-                                    color: AppTheme.accent.withOpacity(0.10),
-                                    borderRadius: BorderRadius.circular(999),
-                                    border: Border.all(
-                                      color: AppTheme.accent.withOpacity(0.28),
-                                    ),
-                                  ),
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        'cc · ${m.sources.length} sumber',
-                                        style: TextStyle(
-                                          color: AppTheme.accent,
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 3),
-                                      Icon(
-                                        Icons.chevron_right_rounded,
-                                        size: 14,
-                                        color: AppTheme.accent,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
                             ],
-                          ],
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
                     ],
                   ),
                 ),
               ),
             );
+            if (!showDate) return bubble;
+            return Column(children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Text(chatDate(m.time, DateTime.now()),
+                    style: TextStyle(color: AppTheme.muted, fontSize: 12)),
+              ),
+              bubble,
+            ]);
           },
         ),
         Positioned(
@@ -1183,48 +1198,106 @@ class _ChatScreenState extends State<ChatScreen>
     );
   }
 
-  Future<void> _handleStarterTap(_StarterItem item) async {
-    if (item.answer != null && item.answer!.isNotEmpty) {
-      HapticFeedback.lightImpact();
-      setState(() {
-        _msgs.add(_Msg(user: true, text: item.prompt));
-        _msgs.add(_Msg(
-          user: false,
-          text: item.answer!,
-          sources: const [_SourceRef(title: 'FAQ Instan Backoffice')],
-          engine: 'dataset',
-          animate: true,
-        ));
-      });
-      LocalDb.saveChatMessage('user', item.prompt);
-      LocalDb.saveChatMessage('assistant', item.answer!);
-      _scrollDown();
-      return;
-    }
-    await _send(item.prompt);
+  Future<void> _handleStarterTap(_StarterItem item) =>
+      _send(item.prompt, item.answer);
+
+  void _showStarterSheet() {
+    AppHaptics.selection();
+    FocusScope.of(context).unfocus();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetCtx) {
+        final bottomInset = MediaQuery.paddingOf(sheetCtx).bottom;
+        return Container(
+          decoration: BoxDecoration(
+            color: AppTheme.surface,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+          ),
+          padding: EdgeInsets.fromLTRB(16, 10, 16, bottomInset + 16),
+          child: ListView(
+            shrinkWrap: true,
+            padding: EdgeInsets.zero,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppTheme.muted.withOpacity(0.4),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Padding(
+                padding: const EdgeInsets.only(left: 4, bottom: 10),
+                child: Text(
+                  _starterPrompts.isEmpty
+                      ? 'Belum ada pertanyaan cepat'
+                      : 'Pertanyaan cepat',
+                  style: TextStyle(
+                    color: AppTheme.text,
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              ..._starterPrompts.map((item) => Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: DotChoice(
+                      label: item.text,
+                      selected: false,
+                      onTap: () {
+                        Navigator.of(sheetCtx).pop();
+                        _handleStarterTap(item);
+                      },
+                    ),
+                  )),
+              if (_msgs.isNotEmpty)
+                TextButton.icon(
+                  onPressed: _loading
+                      ? null
+                      : () {
+                          Navigator.of(sheetCtx).pop();
+                          _clearHistory();
+                        },
+                  style: TextButton.styleFrom(foregroundColor: AppTheme.danger),
+                  icon: const Icon(Icons.delete_outline_rounded),
+                  label: const Text('Hapus percakapan ini'),
+                ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
-  Widget _buildComposer(double bottomPad) {
+  Widget _buildComposer(double bottomPad, double maxFollowUpHeight) {
     final followUpQuestions =
         (_msgs.isNotEmpty && !_msgs.last.user && !_loading)
             ? _extractBulletQuestions(_msgs.last.text)
             : const <String>[];
 
     return Padding(
-      padding: EdgeInsets.fromLTRB(20, 4, 20, bottomPad),
+      padding: EdgeInsets.fromLTRB(16, 4, 16, bottomPad),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (followUpQuestions.isNotEmpty)
-            _buildFollowUpCard(followUpQuestions),
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: maxFollowUpHeight),
+              child: _buildFollowUpCard(followUpQuestions),
+            ),
           if (_msgs.isNotEmpty &&
               _starterPrompts.isNotEmpty &&
               !_loading &&
               followUpQuestions.isEmpty)
             Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: 4),
               child: SizedBox(
-                height: 34,
+                height: 38,
                 child: ListView.separated(
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
@@ -1234,22 +1307,21 @@ class _ChatScreenState extends State<ChatScreen>
                     final item = _starterPrompts[i];
                     return GestureDetector(
                       onTap: () => _handleStarterTap(item),
+                      behavior: HitTestBehavior.opaque,
                       child: Container(
+                        margin: const EdgeInsets.symmetric(vertical: 3),
                         padding: const EdgeInsets.symmetric(horizontal: 12),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: AppTheme.surface,
                           borderRadius: BorderRadius.circular(999),
-                          border: Border.all(
-                            color: AppTheme.accent.withOpacity(0.35),
-                          ),
                         ),
                         child: Text(
                           item.text,
                           style: TextStyle(
                             color: AppTheme.text,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w600,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
@@ -1258,67 +1330,93 @@ class _ChatScreenState extends State<ChatScreen>
                 ),
               ),
             ),
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 4, 6, 4),
-            decoration: BoxDecoration(
-              color: AppTheme.surface,
-              borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: AppTheme.borderSubtle),
-          boxShadow: [
-            BoxShadow(
-              color: AppTheme.floatingShadow,
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: _ctrl,
-                minLines: 1,
-                maxLines: 3,
-                textInputAction: TextInputAction.send,
-                onSubmitted: (_) => _send(),
-                style: TextStyle(color: AppTheme.text, fontSize: 14),
-                decoration: InputDecoration(
-                  hintText: 'Tanya soal alergi...',
-                  hintStyle: TextStyle(color: AppTheme.muted, fontSize: 14),
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                  isDense: true,
-                  contentPadding: EdgeInsets.symmetric(vertical: 10),
+          GlassContainer(
+            useOwnLayer: true,
+            shape: const LiquidRoundedRectangle(borderRadius: 24),
+            padding: const EdgeInsets.all(2),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // "+" ala Dot: buka daftar pertanyaan cepat.
+                GestureDetector(
+                  onTap: _showStarterSheet,
+                  behavior: HitTestBehavior.opaque,
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Icon(
+                      Icons.add_rounded,
+                      size: 24,
+                      color: AppTheme.text,
+                      semanticLabel: 'Menu chat',
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(width: 8),
-            GestureDetector(
-              onTap: _loading ? null : () => _send(),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 180),
-                width: 38,
-                height: 38,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: _loading
-                      ? AppTheme.accent.withOpacity(0.35)
-                      : AppTheme.accent,
+                const SizedBox(width: 4),
+                Expanded(
+                  child: TextField(
+                    controller: _ctrl,
+                    minLines: 1,
+                    maxLines: 4,
+                    textInputAction: TextInputAction.send,
+                    onSubmitted: (_) => _send(),
+                    cursorColor: AppTheme.brand,
+                    style: TextStyle(color: AppTheme.text, fontSize: 14),
+                    decoration: InputDecoration(
+                      hintText: 'Tanya AlergiQ',
+                      hintStyle: TextStyle(color: AppTheme.muted, fontSize: 14),
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(vertical: 9),
+                    ),
+                  ),
                 ),
-                child: Icon(
-                  Icons.arrow_upward_rounded,
-                  color: AppTheme.onAccent,
-                  size: 20,
+                const SizedBox(width: 6),
+                ValueListenableBuilder<TextEditingValue>(
+                  valueListenable: _ctrl,
+                  builder: (_, value, __) {
+                    final hasText = value.text.trim().isNotEmpty;
+                    return GestureDetector(
+                      onTap: (!widget.chats.canSend || !hasText)
+                          ? null
+                          : () => _send(),
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        width: 44,
+                        height: 44,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: hasText && !_loading
+                              ? AppTheme.accent
+                              : Colors.transparent,
+                        ),
+                        child: _loading
+                            ? SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: AppTheme.muted,
+                                ),
+                              )
+                            : Icon(
+                                Icons.arrow_upward_rounded,
+                                color: hasText
+                                    ? AppTheme.onAccent
+                                    : AppTheme.muted,
+                                size: 20,
+                              ),
+                      ),
+                    );
+                  },
                 ),
-              ),
+              ],
             ),
-          ],
-        ),
-      ),
+          ),
         ],
       ),
     );
@@ -1330,32 +1428,52 @@ class _ChatScreenState extends State<ChatScreen>
     final screenW = MediaQuery.sizeOf(context).width;
     final kbOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     final bottomPad =
-        kbOpen ? 12.0 : MediaQuery.paddingOf(context).bottom + 18.0;
+        kbOpen ? 8.0 : MediaQuery.paddingOf(context).bottom + 10.0;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const AnimatedItalicHeader(title: 'Tanya AlergiQ'),
-        actions: [
-          if (_msgs.isNotEmpty)
-            IconButton(
-              icon: Icon(Icons.delete_sweep_outlined,
-                  color: AppTheme.muted),
-              tooltip: 'Bersihkan chat',
-              onPressed: _clearHistory,
-            ),
-        ],
-      ),
       body: SafeArea(
+        top: false,
         bottom: false,
-        child: Column(
-          children: [
-            Expanded(
-              child: _msgs.isEmpty && !_loading
-                  ? _buildWelcomeState()
-                  : _buildMessageList(screenW),
-            ),
-            _buildComposer(bottomPad),
-          ],
+        child: LayoutBuilder(
+          builder: (context, bounds) => Column(
+            children: [
+              Expanded(
+                child: DotChatViewport(
+                  onHistory: widget.onHistory,
+                  onNew: _startChat,
+                  header: DotHeader(
+                    name: 'AlergiQ',
+                    status: _loading
+                        ? 'Lagi mikir…'
+                        : (_aiOnline ? 'AI online' : 'Mode dataset lokal'),
+                    mascot: AnimatedBuilder(
+                      animation: _mascotAnim,
+                      builder: (_, child) {
+                        final t =
+                            Curves.easeInOutSine.transform(_mascotAnim.value);
+                        return Transform.translate(
+                          offset: Offset(0, (t - 0.5) * -4),
+                          child: child,
+                        );
+                      },
+                      child: const RepaintBoundary(
+                        child: CatMascot(
+                          size: DotHeader.mascotSize,
+                          withMagnifier: false,
+                        ),
+                      ),
+                    ),
+                  ),
+                  contentBuilder: (topInset) => widget.chats.opening
+                      ? const Center(child: CupertinoActivityIndicator())
+                      : _msgs.isEmpty
+                          ? _buildWelcomeState(topInset)
+                          : _buildMessageList(screenW, topInset),
+                ),
+              ),
+              _buildComposer(bottomPad, bounds.maxHeight * .28),
+            ],
+          ),
         ),
       ),
     );
@@ -1443,7 +1561,7 @@ class _TypewriterRichAnswerState extends State<_TypewriterRichAnswer> {
       textColor: AppTheme.text,
       secondaryColor: AppTheme.muted,
       accentColor: AppTheme.text,
-      fontSize: 13.8,
+      fontSize: 13,
     );
   }
 }

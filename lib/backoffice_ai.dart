@@ -6,8 +6,6 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
-import 'expert_engine.dart';
-import 'skin_vision_service.dart';
 
 /// Gateway AI tunggal AlergiQ.
 ///
@@ -20,10 +18,6 @@ class BackofficeAi {
     'BACKOFFICE_URL',
     defaultValue: 'https://alergiq-backoffice.vercel.app',
   );
-
-  static const String _identifySystem =
-      'Kamu adalah asisten identifikasi alergi berbasis knowledge base AlergiQ. '
-      'Jawab HANYA dengan JSON murni tanpa markdown dan tanpa penjelasan di luar JSON.';
 
   /// Kirim prompt ke `/api/chat`. Mengembalikan jawaban (sudah di-trim) atau
   /// `null` bila gagal apa pun (offline, timeout, server menolak, jawaban kosong).
@@ -146,90 +140,18 @@ class BackofficeAi {
     return candidates;
   }
 
-  /// Identifikasi alergi via AI backoffice; fallback ke [ExpertEngine] bila
-  /// AI gagal / jawaban tidak bisa di-parse.
-  static Future<IdentificationResult> identify({
-    required List<String> symptoms,
-    required int age,
-    required String gender,
-    required String allergyHistory,
-    required List<String> triggers,
-    String? photoNote,
-    List<VisionPrediction>? visionPredictions,
-  }) async {
-    Future<IdentificationResult> offline() => ExpertEngine.identify(
-          symptoms: symptoms,
-          age: age,
-          gender: gender,
-          allergyHistory: allergyHistory,
-          triggers: triggers,
-          photoNote: photoNote,
-          visionPredictions: visionPredictions,
-        );
-
-    final prompt = '''
-Analisis data pasien berikut dan hasilkan kemungkinan jenis alergi dalam format JSON MURNI (tanpa markdown, tanpa penjelasan di luar JSON).
-
-DATA PASIEN:
-- Gejala: ${symptoms.join(', ')}
-- Usia: $age
-- Gender: $gender
-- Riwayat alergi: $allergyHistory
-- Pemicu yang dicurigai: ${triggers.join(', ')}
-${photoNote != null ? '- Catatan foto kulit: $photoNote' : ''}
-
-Jenis alergi yang mungkin: kontak, makanan, debu, obat.
-
-OUTPUT FORMAT (JSON murni):
-{"results":[{"type":"kontak","probability":90,"reason":"singkat alasan"},{"type":"makanan","probability":30,"reason":"singkat alasan"}],"advice":"saran singkat hindari pemicu & konsultasi dokter","severity":"ringan|sedang|berat"}
-''';
-
-    final answer = await complete(system: _identifySystem, prompt: prompt);
-    if (answer == null) return offline();
-    try {
-      return _parseResult(answer);
-    } catch (e) {
-      debugPrint('BackofficeAi.identify parse fail -> ExpertEngine: $e');
-      return offline();
-    }
-  }
-
-  /// Ekstrak objek JSON yang VALID dari jawaban model. Model kadang nge-echo
-  /// contoh dari prompt, jadi scan semua kandidat dan ambil yang berbentuk hasil.
-  static IdentificationResult _parseResult(String raw) {
-    final text = stripReasoning(raw);
-    for (final cand in _jsonCandidates(text)) {
-      try {
-        final decoded = jsonDecode(cand);
-        if (decoded is Map<String, dynamic>) {
-          if (decoded.containsKey('results')) {
-            return IdentificationResult.fromJson(decoded);
-          }
-          // objek tunggal hasil? {"type":..., "probability":...}
-          if (decoded.containsKey('type') &&
-              decoded.containsKey('probability')) {
-            return IdentificationResult.fromJson({
-              'results': [decoded],
-              'advice': decoded['advice'] ?? 'Konsultasikan dengan dokter.',
-            });
-          }
-        }
-        if (decoded is List) {
-          return IdentificationResult.fromJson({
-            'results': decoded,
-            'advice': 'Konsultasikan dengan dokter.',
-          });
-        }
-      } catch (_) {/* kandidat berikutnya */}
-    }
-    debugPrint('Parse fail. RAW: $raw');
-    throw const FormatException('Tidak menemukan JSON hasil yang valid');
-  }
-
-  /// Catatan teks lokal dari foto (tanpa upload).
-  static Future<String> photoNoteFromImage(File image) async {
-    final size = await image.length();
-    return 'Pasien mengunggah foto ruam kulit (${(size / 1024).toStringAsFixed(0)} KB).';
+  /// Optional explanation only. The local screening is always available first.
+  static Future<String?> explainScreening(String prompt) async {
+    final raw = await complete(
+      system: 'Jelaskan skrining AlergiQ sebagai informasi edukasi. '
+          'Jangan menyimpulkan diagnosis, membuat persentase, atau menurunkan urgensi. '
+          'Jika data kurang, minta rincian. Jawab singkat dalam bahasa Indonesia tanpa Markdown.',
+      prompt: prompt,
+      timeout: const Duration(seconds: 15),
+    );
+    if (raw == null) return null;
+    final text = stripReasoning(raw).trim();
+    return text.isEmpty ? null : text;
   }
 }
 

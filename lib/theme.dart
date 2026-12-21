@@ -2,9 +2,10 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Tema AlergiQ — Light Mode default + live toggle ke Dark Mode.
+/// Tema AlergiQ — gaya "Dot": hitam-putih monokrom, dark mode default,
+/// aksen ungu cuma buat maskot & highlight kecil.
 class AppTheme {
-  static final ValueNotifier<bool> isDarkNotifier = ValueNotifier<bool>(false);
+  static final ValueNotifier<bool> isDarkNotifier = ValueNotifier<bool>(true);
   static bool get isDark => isDarkNotifier.value;
 
   static void setDark(bool dark) {
@@ -15,56 +16,77 @@ class AppTheme {
 
   static void toggle() => setDark(!isDarkNotifier.value);
 
-  static Color get bg =>
-      isDark ? const Color(0xFF1A1721) : const Color(0xFFF6F5FA);
+  // ── Monokrom ──
+  static Color get bg => isDark ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
+  /// Bubble / kartu (abu gelap ala Dot).
   static Color get surface =>
-      isDark ? const Color(0xFF242030) : const Color(0xFFFFFFFF);
+      isDark ? const Color(0xFF1F1F1F) : const Color(0xFFF2F2F2);
+  /// Lapisan lebih terang di atas surface (opsi pilihan, chip).
   static Color get surface2 =>
-      isDark ? const Color(0xFF2A2633) : const Color(0xFFEEEBF6);
+      isDark ? const Color(0xFF333333) : const Color(0xFFE4E4E4);
+  /// Warna utama tombol = putih di dark, hitam di light.
   static Color get accent =>
-      isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED);
+      isDark ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
   static Color get accentDeep =>
-      isDark ? const Color(0xFF8B5CF6) : const Color(0xFF6D28D9);
-  static Color get bubble =>
-      isDark ? const Color(0xFF3A2E5C) : const Color(0xFFEDE9FE);
-  static Color get text =>
-      isDark ? const Color(0xFFFFFFFF) : const Color(0xFF171324);
+      isDark ? const Color(0xFFE5E5E5) : const Color(0xFF1A1A1A);
+  static Color get text => isDark ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
   static Color get muted =>
-      isDark ? const Color(0xFF9CA3AF) : const Color(0xFF645E78);
+      isDark ? const Color(0xFF8E8E93) : const Color(0xFF6B6B6B);
   static Color get borderSubtle =>
-      isDark ? const Color(0x18FFFFFF) : const Color(0x1A171324);
+      isDark ? const Color(0x14FFFFFF) : const Color(0x14000000);
+  static Color get onAccent => isDark ? const Color(0xFF000000) : Colors.white;
+
+  // ── Aksen ungu (maskot, bubble user, status aktif) ──
+  static Color get brand =>
+      isDark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED);
+  static Color get brandDeep => const Color(0xFF7C3AED);
+  static Color get onBrand => Colors.white;
+  /// Bubble pesan user — ungu solid ala bubble biru di Dot.
+  static Color get bubble => const Color(0xFF8B5CF6);
+
+  // ── Semantik (tetap berwarna, penting buat tingkat bahaya alergi) ──
   static Color get success =>
       isDark ? const Color(0xFF34D399) : const Color(0xFF16A34A);
   static Color get warning =>
       isDark ? const Color(0xFFFBBF24) : const Color(0xFFD97706);
   static Color get danger =>
       isDark ? const Color(0xFFF87171) : const Color(0xFFDC2626);
-  static Color get onAccent =>
-      isDark ? const Color(0xFF17131F) : Colors.white;
   static Color get floatingShadow =>
-      isDark ? const Color(0x66000000) : const Color(0x18171324);
+      isDark ? const Color(0x99000000) : const Color(0x1A000000);
 
-  /// Bottom clearance for screens hosted inside MainNav's floating pill bar.
-  static const double navBarClearance = 108.0;
+  static const double minTouch = 44;
+
+  static SystemUiOverlayStyle overlayStyle(bool dark) => SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: dark ? Brightness.dark : Brightness.light,
+        systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarDividerColor: Colors.transparent,
+        systemNavigationBarIconBrightness:
+            dark ? Brightness.light : Brightness.dark,
+      );
+
+  static const double navBarHeight = 54.0;
+  // Ruang untuk navbar, safe area bawah, dan jarak ke konten terakhir.
+  static const double navBarClearance = navBarHeight + 42;
 
   static ThemeData get currentTheme => _buildTheme(isDark);
   static ThemeData get light => _buildTheme(false);
   static ThemeData get dark => _buildTheme(true);
 
   static ThemeData _buildTheme(bool dark) {
-    final bgColor = dark ? const Color(0xFF1A1721) : const Color(0xFFF6F5FA);
+    final bgColor = dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
     final surfaceColor =
-        dark ? const Color(0xFF242030) : const Color(0xFFFFFFFF);
-    final accentColor =
-        dark ? const Color(0xFFA78BFA) : const Color(0xFF7C3AED);
+        dark ? const Color(0xFF1F1F1F) : const Color(0xFFF2F2F2);
+    final accentColor = dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
     final accentDeepColor =
-        dark ? const Color(0xFF8B5CF6) : const Color(0xFF6D28D9);
-    final textColor = dark ? const Color(0xFFFFFFFF) : const Color(0xFF171324);
+        dark ? const Color(0xFFE5E5E5) : const Color(0xFF1A1A1A);
+    final textColor = dark ? const Color(0xFFFFFFFF) : const Color(0xFF000000);
     final mutedColor =
-        dark ? const Color(0xFF9CA3AF) : const Color(0xFF645E78);
+        dark ? const Color(0xFF8E8E93) : const Color(0xFF6B6B6B);
     final borderColor =
-        dark ? const Color(0x18FFFFFF) : const Color(0x1A171324);
-    final onAccentColor = dark ? const Color(0xFF17131F) : Colors.white;
+        dark ? const Color(0x14FFFFFF) : const Color(0x14000000);
+    final onAccentColor = dark ? const Color(0xFF000000) : Colors.white;
 
     return ThemeData(
       useMaterial3: true,
@@ -91,22 +113,14 @@ class AppTheme {
         surfaceTintColor: Colors.transparent,
         scrolledUnderElevation: 0,
         elevation: 0,
-        centerTitle: false,
-        systemOverlayStyle: SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
-          statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
-          statusBarBrightness: dark ? Brightness.dark : Brightness.light,
-          systemNavigationBarColor: Colors.transparent,
-          systemNavigationBarDividerColor: Colors.transparent,
-          systemNavigationBarIconBrightness:
-              dark ? Brightness.light : Brightness.dark,
-        ),
+        centerTitle: true,
+        systemOverlayStyle: overlayStyle(dark),
         iconTheme: IconThemeData(color: textColor),
         titleTextStyle: TextStyle(
           color: textColor,
           fontSize: 19,
           fontWeight: FontWeight.w700,
-          fontStyle: FontStyle.italic,
+          letterSpacing: -0.3,
         ),
       ),
       pageTransitionsTheme: const PageTransitionsTheme(
@@ -120,19 +134,17 @@ class AppTheme {
           backgroundColor: accentColor,
           foregroundColor: onAccentColor,
           elevation: 0,
-          minimumSize: const Size.fromHeight(52),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          minimumSize: const Size.fromHeight(54),
+          shape: const StadiumBorder(),
           textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: accentColor,
-          side: BorderSide(color: accentColor),
-          minimumSize: const Size.fromHeight(52),
-          shape:
-              RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          side: BorderSide(color: borderColor.withAlpha(0x40)),
+          minimumSize: const Size.fromHeight(54),
+          shape: const StadiumBorder(),
         ),
       ),
       segmentedButtonTheme: SegmentedButtonThemeData(
@@ -152,16 +164,16 @@ class AppTheme {
         filled: true,
         fillColor: surfaceColor,
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(24),
           borderSide: BorderSide(color: borderColor),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(24),
           borderSide: BorderSide(color: borderColor),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(14),
-          borderSide: BorderSide(color: accentColor, width: 1.5),
+          borderRadius: BorderRadius.circular(24),
+          borderSide: BorderSide(color: textColor.withAlpha(0x66), width: 1.2),
         ),
         hintStyle: TextStyle(color: mutedColor),
         labelStyle: TextStyle(color: mutedColor),
@@ -171,13 +183,22 @@ class AppTheme {
         color: surfaceColor,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: borderColor),
+          borderRadius: BorderRadius.circular(28),
         ),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: surfaceColor,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(foregroundColor: textColor),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(color: textColor),
+      snackBarTheme: SnackBarThemeData(
+        backgroundColor: dark ? const Color(0xFF2A2A2A) : Colors.black,
+        contentTextStyle: const TextStyle(color: Colors.white),
+        behavior: SnackBarBehavior.floating,
+        shape: const StadiumBorder(),
       ),
     );
   }
@@ -225,7 +246,7 @@ class _AnimatedItalicHeaderState extends State<AnimatedItalicHeader>
 
   @override
   Widget build(BuildContext context) {
-    Theme.of(context);
+    final titleStyle = Theme.of(context).textTheme.titleLarge!;
     final String line1;
     final String? line2;
     if (widget.accentText != null && widget.accentText!.trim().isNotEmpty) {
@@ -257,10 +278,9 @@ class _AnimatedItalicHeaderState extends State<AnimatedItalicHeader>
             child: Text.rich(
               TextSpan(
                 text: line1,
-                style: TextStyle(
+                style: titleStyle.copyWith(
                   color: AppTheme.text,
                   fontSize: widget.endSize,
-                  fontStyle: FontStyle.italic,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.4,
                   height: 1.08,
@@ -270,9 +290,8 @@ class _AnimatedItalicHeaderState extends State<AnimatedItalicHeader>
                     TextSpan(
                       text: '\n$line2',
                       style: TextStyle(
-                        color: AppTheme.accent,
+                        color: AppTheme.muted,
                         fontSize: widget.endSize,
-                        fontStyle: FontStyle.italic,
                         fontWeight: FontWeight.w700,
                         letterSpacing: -0.4,
                         height: 1.08,
@@ -339,7 +358,7 @@ class StepProgress extends StatelessWidget {
                 margin: const EdgeInsets.symmetric(horizontal: 3),
                 height: 5,
                 decoration: BoxDecoration(
-                  color: active ? AppTheme.accent : AppTheme.surface2,
+                  color: active ? AppTheme.brand : AppTheme.surface2,
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),

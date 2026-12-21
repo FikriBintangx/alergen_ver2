@@ -1,20 +1,31 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:printing/printing.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 
+import 'chat_controller.dart';
+import 'chat_history.dart';
+import 'dot_ui.dart';
 import 'local_db.dart';
 import 'native_ui.dart';
 import 'theme.dart';
 
-/// Screen Riwayat: hasil identifikasi tersimpan + scan label.
+/// Riwayat skrining, scan label, dan percakapan di perangkat ini.
 class HistoryScreen extends StatefulWidget {
-  const HistoryScreen({super.key});
+  const HistoryScreen({
+    super.key,
+    required this.chats,
+    required this.onOpenChat,
+    this.startOnChat = false,
+  });
+
+  final ChatController chats;
+  final ValueChanged<int?> onOpenChat;
+  final bool startOnChat;
 
   @override
   State<HistoryScreen> createState() => HistoryScreenState();
@@ -59,13 +70,27 @@ class HistoryScreenState extends State<HistoryScreen> {
   @override
   void initState() {
     super.initState();
+    LocalDb.summaryChanged.addListener(refresh);
+    if (widget.startOnChat) _segment = 2;
     refresh();
   }
 
   @override
   void dispose() {
+    LocalDb.summaryChanged.removeListener(refresh);
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  void showChats() => _switchSegment(2);
+
+  void _switchSegment(int value) {
+    FocusScope.of(context).unfocus();
+    _searchCtrl.clear();
+    setState(() {
+      _query = '';
+      _segment = value;
+    });
   }
 
   List<_ParsedResult> get _filteredResults {
@@ -76,6 +101,7 @@ class HistoryScreenState extends State<HistoryScreen> {
       if (topType.contains(q)) return true;
       final advice = (item.full['advice']?.toString() ?? '').toLowerCase();
       if (advice.contains(q)) return true;
+      if (item.full['ai_summary']?.toString().toLowerCase().contains(q) ?? false) return true;
       for (final res in item.results) {
         final t = (res['type']?.toString() ?? '').toLowerCase();
         final r = (res['reason']?.toString() ?? '').toLowerCase();
@@ -160,67 +186,40 @@ class HistoryScreenState extends State<HistoryScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const AnimatedItalicHeader(
-          title: 'Riwayat',
-          accentText: 'Skrining',
-        ),
+        title: const AnimatedItalicHeader(title: 'Riwayat'),
+        centerTitle: false,
+        actions: [
+          if (_segment == 2)
+            Padding(
+              padding: const EdgeInsets.only(right: 16),
+              child: TextButton.icon(
+                icon: const Icon(Icons.add_rounded, size: 18),
+                label: const Text('Chat baru',
+                    style:
+                        TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                onPressed: () => widget.onOpenChat(null),
+                style: TextButton.styleFrom(
+                  foregroundColor: AppTheme.brand,
+                  backgroundColor: AppTheme.brand.withValues(alpha: .12),
+                  shape: const StadiumBorder(),
+                ),
+              ),
+            ),
+        ],
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(52),
+          preferredSize: const Size.fromHeight(AppTheme.minTouch + 14),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
-            child: SizedBox(
-              width: double.infinity,
-              child: CupertinoSlidingSegmentedControl<int>(
-                groupValue: _segment,
-                backgroundColor: AppTheme.surface2,
-                thumbColor: AppTheme.isDark
-                    ? AppTheme.accent.withValues(alpha: 0.28)
-                    : AppTheme.surface,
-                padding: const EdgeInsets.all(3),
-                onValueChanged: (value) {
-                  if (value == null || value == _segment) return;
-                  AppHaptics.selection();
-                  setState(() => _segment = value);
-                },
-                children: <int, Widget>{
-                  0: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    child: Text(
-                      'Hasil Identifikasi',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight:
-                            _segment == 0 ? FontWeight.w600 : FontWeight.w500,
-                        color: _segment == 0
-                            ? (AppTheme.isDark
-                                ? Colors.white
-                                : AppTheme.accent)
-                            : AppTheme.muted,
-                      ),
-                    ),
-                  ),
-                  1: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 7),
-                    child: Text(
-                      'Scan Label',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight:
-                            _segment == 1 ? FontWeight.w600 : FontWeight.w500,
-                        color: _segment == 1
-                            ? (AppTheme.isDark
-                                ? Colors.white
-                                : AppTheme.accent)
-                            : AppTheme.muted,
-                      ),
-                    ),
-                  ),
-                },
-              ),
+            child: DotModePicker(
+              first: 'Skrining',
+              second: 'Scan Label',
+              third: 'Chat',
+              selected: _segment,
+              onSelect: (value) {
+                if (value == _segment) return;
+                AppHaptics.selection();
+                _switchSegment(value);
+              },
             ),
           ),
         ),
@@ -243,7 +242,7 @@ class HistoryScreenState extends State<HistoryScreen> {
                 children: [
                   const SizedBox(width: 12),
                   Icon(
-                    CupertinoIcons.search,
+                    Icons.search_rounded,
                     size: 16,
                     color: AppTheme.muted,
                   ),
@@ -264,9 +263,11 @@ class HistoryScreenState extends State<HistoryScreen> {
                         focusedBorder: InputBorder.none,
                         filled: false,
                         contentPadding: EdgeInsets.zero,
-                        hintText: _segment == 0
-                            ? 'Cari hasil identifikasi...'
-                            : 'Cari produk atau alergen...',
+                        hintText: switch (_segment) {
+                          0 => 'Cari hasil identifikasi',
+                          1 => 'Cari produk atau alergen',
+                          _ => 'Cari judul atau isi chat',
+                        },
                         hintStyle: TextStyle(
                           color: AppTheme.muted,
                           fontSize: 13.5,
@@ -312,60 +313,69 @@ class HistoryScreenState extends State<HistoryScreen> {
               ),
             ),
           ),
-          Expanded(
-            child: _loading
-                ? ListView.separated(
-                    physics: const BouncingScrollPhysics(
-                      parent: AlwaysScrollableScrollPhysics(),
+          if (_segment == 2)
+            Expanded(
+              child: ChatHistoryList(
+                chats: widget.chats,
+                query: _query,
+                onOpen: widget.onOpenChat,
+              ),
+            )
+          else
+            Expanded(
+              child: _loading
+                  ? ListView.separated(
+                      physics: const BouncingScrollPhysics(
+                        parent: AlwaysScrollableScrollPhysics(),
+                      ),
+                      padding: const EdgeInsets.fromLTRB(
+                          16, 12, 16, AppTheme.navBarClearance),
+                      itemCount: 3,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (_, __) => const SkeletonCard(height: 86),
+                    )
+                  : IndexedStack(
+                      index: _segment,
+                      children: [
+                        filteredResults.isEmpty
+                            ? _Empty(_query.trim().isNotEmpty
+                                ? 'Tidak ada hasil untuk "${_query.trim()}".'
+                                : 'Belum ada hasil tersimpan.\n'
+                                    'Identifikasi alergi dulu, lalu tekan Simpan Hasil.')
+                            : RefreshIndicator(
+                                onRefresh: refresh,
+                                child: ListView.builder(
+                                  physics: const BouncingScrollPhysics(
+                                    parent: AlwaysScrollableScrollPhysics(),
+                                  ),
+                                  padding: const EdgeInsets.fromLTRB(
+                                      16, 12, 16, AppTheme.navBarClearance),
+                                  itemCount: filteredResults.length,
+                                  itemBuilder: (context, i) =>
+                                      _resultCard(filteredResults[i]),
+                                ),
+                              ),
+                        filteredScans.isEmpty
+                            ? _Empty(_query.trim().isNotEmpty
+                                ? 'Tidak ada scan untuk "${_query.trim()}".'
+                                : 'Belum ada scan label.\n'
+                                    'Coba fitur Scan Label di menu utama.')
+                            : RefreshIndicator(
+                                onRefresh: refresh,
+                                child: ListView.builder(
+                                  physics: const BouncingScrollPhysics(
+                                    parent: AlwaysScrollableScrollPhysics(),
+                                  ),
+                                  padding: const EdgeInsets.fromLTRB(
+                                      16, 12, 16, AppTheme.navBarClearance),
+                                  itemCount: filteredScans.length,
+                                  itemBuilder: (context, i) =>
+                                      _scanCard(filteredScans[i]),
+                                ),
+                              ),
+                      ],
                     ),
-                    padding: const EdgeInsets.fromLTRB(
-                        16, 12, 16, AppTheme.navBarClearance),
-                    itemCount: 3,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (_, __) => const SkeletonCard(height: 86),
-                  )
-                : IndexedStack(
-                    index: _segment,
-                    children: [
-                      filteredResults.isEmpty
-                          ? _Empty(_query.trim().isNotEmpty
-                              ? 'Tidak ada hasil untuk "${_query.trim()}".'
-                              : 'Belum ada hasil tersimpan.\n'
-                                  'Identifikasi alergi dulu, lalu tekan Simpan Hasil.')
-                          : RefreshIndicator(
-                              onRefresh: refresh,
-                              child: ListView.builder(
-                                physics: const BouncingScrollPhysics(
-                                  parent: AlwaysScrollableScrollPhysics(),
-                                ),
-                                padding: const EdgeInsets.fromLTRB(
-                                    16, 12, 16, AppTheme.navBarClearance),
-                                itemCount: filteredResults.length,
-                                itemBuilder: (context, i) =>
-                                    _resultCard(filteredResults[i]),
-                              ),
-                            ),
-                      filteredScans.isEmpty
-                          ? _Empty(_query.trim().isNotEmpty
-                              ? 'Tidak ada scan untuk "${_query.trim()}".'
-                              : 'Belum ada scan label.\n'
-                                  'Coba fitur Scan Label di menu utama.')
-                          : RefreshIndicator(
-                              onRefresh: refresh,
-                              child: ListView.builder(
-                                physics: const BouncingScrollPhysics(
-                                  parent: AlwaysScrollableScrollPhysics(),
-                                ),
-                                padding: const EdgeInsets.fromLTRB(
-                                    16, 12, 16, AppTheme.navBarClearance),
-                                itemCount: filteredScans.length,
-                                itemBuilder: (context, i) =>
-                                    _scanCard(filteredScans[i]),
-                              ),
-                            ),
-                    ],
-                  ),
-          ),
+            ),
         ],
       ),
     );
@@ -417,9 +427,17 @@ class HistoryScreenState extends State<HistoryScreen> {
           Navigator.push(
             context,
             MaterialPageRoute(
-              builder: (_) => SavedResultScreen(
-                full: full,
-                onExportPdf: () => _exportPdf(item),
+              builder: (_) => ValueListenableBuilder(
+                valueListenable: LocalDb.summaryChanged,
+                builder: (_, change, __) {
+                  if (change != null && change.id == r['id']) {
+                    full['ai_summary'] = change.text;
+                  }
+                  return SavedResultScreen(
+                    full: full,
+                    onExportPdf: () => _exportPdf(item),
+                  );
+                },
               ),
             ),
           );
@@ -435,7 +453,13 @@ class HistoryScreenState extends State<HistoryScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  ClipRRect(
+                  if (full['ai_summary'] != null)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 5),
+                      child: Text('✦ Ringkasan AI', style: TextStyle(
+                        fontSize: 12, fontWeight: FontWeight.w600, color: AppTheme.accent)),
+                    ),
+                  if (results.isNotEmpty) ClipRRect(
                     borderRadius: BorderRadius.circular(4),
                     child: LinearProgressIndicator(
                       value: topProb / 100,
@@ -446,9 +470,10 @@ class HistoryScreenState extends State<HistoryScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    date != null
-                        ? '${date.day}/${date.month}/${date.year} · $topProb% · ${results.length} kemungkinan'
-                        : '$topProb% · ${results.length} kemungkinan',
+                    [
+                      if (date != null) '${date.day}/${date.month}/${date.year}',
+                      if (results.isNotEmpty) 'Skor $topProb% · ${results.length} kemungkinan',
+                    ].join(' · '),
                     style: TextStyle(
                       color: AppTheme.muted,
                       fontSize: 12,
@@ -506,7 +531,8 @@ class HistoryScreenState extends State<HistoryScreen> {
                       if (await _confirmDeleteDialog()) {
                         await LocalDb.deleteResult(r['id'] as int);
                         if (mounted) {
-                          showFloatingToast(context, 'Riwayat berhasil dihapus');
+                          showFloatingToast(
+                              context, 'Riwayat berhasil dihapus');
                         }
                         refresh();
                       }
@@ -530,8 +556,8 @@ class HistoryScreenState extends State<HistoryScreen> {
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         title: Text(s['product_guess'] as String? ?? 'Hasil scan label',
-            style: TextStyle(
-                color: AppTheme.text, fontWeight: FontWeight.w600)),
+            style:
+                TextStyle(color: AppTheme.text, fontWeight: FontWeight.w600)),
         subtitle: Padding(
           padding: const EdgeInsets.only(top: 6),
           child: Text(
@@ -602,8 +628,8 @@ class HistoryScreenState extends State<HistoryScreen> {
                           ),
                           child: SelectableText(
                             rawText.isEmpty ? '(Kosong)' : rawText,
-                            style: TextStyle(
-                                color: AppTheme.muted, fontSize: 12),
+                            style:
+                                TextStyle(color: AppTheme.muted, fontSize: 12),
                           ),
                         ),
                       ),
@@ -643,10 +669,9 @@ class HistoryScreenState extends State<HistoryScreen> {
 
       pw.MemoryImage? logoImg;
       try {
-        _cachedLogoBytes ??=
-            (await rootBundle.load('assets/data/app_icon.png'))
-                .buffer
-                .asUint8List();
+        _cachedLogoBytes ??= (await rootBundle.load('assets/data/app_icon.png'))
+            .buffer
+            .asUint8List();
         logoImg = pw.MemoryImage(_cachedLogoBytes!);
       } catch (_) {}
 
@@ -749,7 +774,8 @@ class HistoryScreenState extends State<HistoryScreen> {
           ...List.generate(results.length, (i) {
             final res = results[i];
             final isTop = i == 0;
-            final prob = (res['probability'] as num? ?? 0).toInt().clamp(0, 100);
+            final prob =
+                (res['probability'] as num? ?? 0).toInt().clamp(0, 100);
             final title = _cleanPdfText((res['type'] ?? '').toString());
             final reason = res['reason'] != null
                 ? _cleanPdfText(res['reason'].toString())
@@ -878,6 +904,14 @@ class HistoryScreenState extends State<HistoryScreen> {
               ],
             ),
           ),
+          if (full['ai_summary']?.toString().trim().isNotEmpty ?? false) ...[
+            pw.SizedBox(height: 16),
+            pw.Text('Ringkasan AI', style: pw.TextStyle(
+                fontWeight: pw.FontWeight.bold, fontSize: 12, color: accentHex)),
+            pw.SizedBox(height: 6),
+            pw.Text(_cleanPdfText(full['ai_summary'].toString()),
+                style: const pw.TextStyle(fontSize: 10, lineSpacing: 2)),
+          ],
         ],
       ));
       await Printing.sharePdf(
@@ -909,7 +943,8 @@ class SavedResultScreen extends StatelessWidget {
         .map((e) => Map<String, dynamic>.from(e))
         .toList();
     final top = results.isNotEmpty ? results.first : null;
-    final others = results.length > 1 ? results.sublist(1) : <Map<String, dynamic>>[];
+    final others =
+        results.length > 1 ? results.sublist(1) : <Map<String, dynamic>>[];
 
     return Scaffold(
       appBar: AppBar(
@@ -1077,6 +1112,23 @@ class SavedResultScreen extends StatelessWidget {
                 style: TextStyle(
                     color: AppTheme.muted, fontSize: 12.5, height: 1.5)),
           ),
+          if (full['ai_summary']?.toString().trim().isNotEmpty ?? false) ...[
+            const SizedBox(height: 14),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppTheme.accent.withValues(alpha: .08),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('✦ Ringkasan AI', style: TextStyle(color: AppTheme.accent,
+                    fontWeight: FontWeight.w700, fontSize: 14)),
+                const SizedBox(height: 8),
+                SelectableText(full['ai_summary'].toString(),
+                    style: TextStyle(color: AppTheme.text, fontSize: 14, height: 1.5)),
+              ]),
+            ),
+          ],
           if (onExportPdf != null) ...[
             const SizedBox(height: 16),
             ElevatedButton.icon(
@@ -1099,8 +1151,7 @@ class _Empty extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Text(text,
-          textAlign: TextAlign.center,
-          style: TextStyle(color: AppTheme.muted)),
+          textAlign: TextAlign.center, style: TextStyle(color: AppTheme.muted)),
     );
   }
 }

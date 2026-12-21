@@ -30,7 +30,16 @@ class AllergenData {
 
   static AllergenData? _cache;
   static Map<String, Map<String, dynamic>>? _visualPatternsCache;
-  static bool _bgRefreshStarted = false;
+  static DateTime? _lastAttempt;
+  static bool _refreshing = false;
+  static Future<AllergenData>? _loading;
+  static late Map<String, dynamic> _baseData;
+
+  static bool _complete(Map<String, dynamic> data) => _remoteKeys.every((key) {
+    final rows = data[key];
+    return rows is List && rows.isNotEmpty &&
+        rows.every((row) => row is Map<String, dynamic> && row.isNotEmpty);
+  });
 
   final List<Map<String, dynamic>> allergenTypes;
   final List<Map<String, dynamic>> symptoms;
@@ -91,8 +100,22 @@ class AllergenData {
   }
 
   static Future<AllergenData> load({bool forceRefresh = false}) async {
-    if (_cache != null && !forceRefresh) return _cache!;
+    if (_cache == null) {
+      await (_loading ??= _loadLocal().whenComplete(() => _loading = null));
+    }
+    final now = DateTime.now();
+    if (_sheetApiUrl.isNotEmpty && !_refreshing &&
+        (forceRefresh || _lastAttempt == null ||
+         now.difference(_lastAttempt!) >= const Duration(minutes: 1))) {
+      _lastAttempt = now;
+      _refreshing = true;
+      unawaited(_refreshInBackground(Map.of(_baseData))
+          .whenComplete(() => _refreshing = false));
+    }
+    return _cache!;
+  }
 
+  static Future<AllergenData> _loadLocal() async {
     final raw = await rootBundle.loadString('assets/data/allergens.json');
     final data = await compute(_decodeJsonMap, raw);
     var source = 'bundled';
@@ -101,21 +124,17 @@ class AllergenData {
       final cachedRemote = await LocalDb.getMeta(_remoteCacheKey);
       if (cachedRemote != null && cachedRemote.isNotEmpty) {
         final remoteMap = await compute(_decodeJsonMap, cachedRemote);
-        _mergeRemote(data, remoteMap);
-        source = 'cached_api';
+        if (_complete(remoteMap)) {
+          _mergeRemote(data, remoteMap);
+          source = 'cached_api';
+        }
       }
     } catch (_) {
       // Abaikan jika SQLite belum siap atau cache korup
     }
 
-    _cache = _fromMap(data, source);
-
-    if (_sheetApiUrl.isNotEmpty && (!_bgRefreshStarted || forceRefresh)) {
-      _bgRefreshStarted = true;
-      unawaited(_refreshInBackground(Map<String, dynamic>.from(data)));
-    }
-
-    return _cache!;
+    _baseData = data;
+    return _cache = _fromMap(data, source);
   }
 
   static Future<void> _refreshInBackground(Map<String, dynamic> baseData) async {
@@ -126,6 +145,7 @@ class AllergenData {
       if (resp.statusCode == 200) {
         final bodyStr = utf8.decode(resp.bodyBytes);
         final remote = await compute(_decodeJsonMap, bodyStr);
+        if (!_complete(remote)) return;
         _mergeRemote(baseData, remote);
         _cache = _fromMap(baseData, 'live_api');
         try {

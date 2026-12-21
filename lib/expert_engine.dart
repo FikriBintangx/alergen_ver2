@@ -5,59 +5,78 @@ import 'skin_vision_service.dart';
 /// Deterministic Forward Chaining + Certainty Factor Expert System Engine
 /// dengan dukungan Sensor Fusion (Visual Foto + Gejala/Kuesioner).
 class ExpertEngine {
+  // Check current symptoms before any network, photo or SQLite work.
+  static IdentificationResult? urgent(Iterable<String> symptoms) {
+    final signs = RegExp(
+      r'\b(sesak na[pf]as|(sulit|susah|kesulitan) berna[pf]as|na[pf]as mengi|tercekat|'
+      r'(lidah|tenggorokan|bibir|mulut) (membengkak|bengkak)|'
+      r'(bengkak|pembengkakan) (pada |di )?(lidah|tenggorokan|bibir|mulut)|'
+      r'pingsan|syok|melepuh luas|sariawan parah|demam tinggi)\b',
+    );
+    for (final symptom in symptoms) {
+      final text = symptom.toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+      for (final hit in signs.allMatches(text)) {
+        if (RegExp(
+                r'\b(tidak|tanpa|bukan|ga|gak|nggak|tak) (ada |merasa |mengalami )?$')
+            .hasMatch(text.substring(0, hit.start))) {
+          continue;
+        }
+        return emergency();
+      }
+    }
+    return null;
+  }
+
+  static IdentificationResult emergency() => IdentificationResult(
+        results: const [],
+        severity: 'berat',
+        engine: 'offline_expert',
+        advice:
+            '⚠️ Ada tanda bahaya. Segera hubungi layanan darurat atau ke IGD terdekat. Jangan menunggu jawaban AI.',
+      );
+
   static Future<IdentificationResult> identify({
     required List<String> symptoms,
-    required int age,
-    required String gender,
     required String allergyHistory,
     required List<String> triggers,
     String? photoNote,
     List<VisionPrediction>? visionPredictions,
   }) async {
-    final data = await AllergenData.load();
+    final alert = urgent([...symptoms, if (photoNote != null) photoNote]);
+    if (alert != null) return alert;
+    final data = await AllergenData.load().timeout(const Duration(seconds: 4));
+    return evaluate(data,
+        symptoms: symptoms,
+        triggers: triggers,
+        allergyHistory: allergyHistory,
+        visionPredictions: visionPredictions);
+  }
 
-    final combinedText = [
-      ...symptoms,
-      ...triggers,
-      allergyHistory,
-      photoNote ?? '',
-    ].join(' ').toLowerCase();
-
-    // 1. Cek Red Flags Darurat (frasa kritis ketat agar tidak false-positive)
-    final hitRedFlags = <String>[];
-    const criticalPhrases = [
-      'sesak napas',
-      'napas mengi',
-      'tercekat',
-      'lidah membengkak',
-      'bengkak tenggorokan',
-      'pingsan',
-      'syok',
-      'demam tinggi',
-      'melepuh luas',
-      'sariawan parah',
-    ];
-    final hasCritical = criticalPhrases.any((p) => combinedText.contains(p));
-    if (hasCritical) {
-      for (final rf in data.redFlags) {
-        final teks = (rf['gejala_kritis'] as String? ?? '').toLowerCase();
-        final kws = _extractKeywords(teks);
-        final matchHits = kws.where((k) => combinedText.contains(k)).length;
-        if (matchHits >= 2) {
-          hitRedFlags.add(
-              '⚠️ ${rf['gejala_kritis']} — ${rf['tindakan_segera']}');
-        }
+  static IdentificationResult evaluate(
+    AllergenData data, {
+    required List<String> symptoms,
+    required List<String> triggers,
+    required String allergyHistory,
+    List<VisionPrediction>? visionPredictions,
+  }) {
+    // A generic word such as 'gatal' cannot confirm several specific signs.
+    final selected = symptoms.map((s) => s.trim().toLowerCase()).toSet();
+    final matched = <String>{};
+    for (final indicator in data.indicators) {
+      final label =
+          (indicator['nama_gejala'] ?? '').toString().trim().toLowerCase();
+      if (label.isEmpty || !selected.contains(label)) continue;
+      if (['ya', 'true', '1']
+          .contains(indicator['is_red_flag'].toString().toLowerCase())) {
+        return emergency();
       }
+      matched.add(indicator['id'].toString());
     }
 
     // 2. Skor setiap penyakit kulit / alergi dari sheet 1_Penyakit_Kulit_Alergi + 5_Rules
     final condMap = {
       for (final c in data.skinConditions) (c['id'] as String): c,
     };
-    final indMap = {
-      for (final g in data.indicators) (g['id'] as String): g,
-    };
-
     final scored = <AllergyProb>[];
     String topMitigation = '';
     String topDoctorWhen = '';
@@ -74,28 +93,9 @@ class ExpertEngine {
           ? (rule['cf_pakar'] as num).toDouble()
           : double.tryParse('${rule['cf_pakar']}') ?? 0.8;
 
-      double score = 0.0;
-      int matchedCount = 0;
-
-      // Cocokkan indikator wajib & pendukung terhadap gejala/trigger/catatan user
-      for (final gid in wajibIds) {
-        final g = indMap[gid];
-        if (g == null) continue;
-        final gName = (g['nama_gejala'] as String? ?? '').toLowerCase();
-        if (_fuzzyContainsAny(combinedText, _extractKeywords(gName))) {
-          score += 0.42;
-          matchedCount++;
-        }
-      }
-      for (final gid in pendukungIds) {
-        final g = indMap[gid];
-        if (g == null) continue;
-        final gName = (g['nama_gejala'] as String? ?? '').toLowerCase();
-        if (_fuzzyContainsAny(combinedText, _extractKeywords(gName))) {
-          score += 0.18;
-          matchedCount++;
-        }
-      }
+      if (wajibIds.isEmpty || !wajibIds.every(matched.contains)) continue;
+      double score = 0.42 * wajibIds.length +
+          0.18 * pendukungIds.where(matched.contains).length;
 
       // Bonus kecocokan langsung dengan kategori/nama penyakit & trigger user
       final condName = (cond['nama_id'] as String? ?? '').toLowerCase();
@@ -104,33 +104,27 @@ class ExpertEngine {
 
       for (final t in triggers) {
         final tl = t.toLowerCase();
-        if (tl.isEmpty || tl == 'tidak disebutkan') continue;
+        if (tl.isEmpty || tl == 'tidak disebutkan' || tl == 'lainnya') continue;
         if (tl.contains('cuaca') &&
             (condName.contains('dingin') ||
                 condName.contains('matahari') ||
                 condName.contains('biang keringat') ||
                 condName.contains('biduran'))) {
           score += 0.35;
-          matchedCount++;
         } else if (tl.contains('makanan') &&
             (condCat.contains('makanan') || condName.contains('biduran'))) {
           score += 0.35;
-          matchedCount++;
         } else if (tl.contains('debu') &&
             (condName.contains('debu') || condName.contains('atopik'))) {
           score += 0.35;
-          matchedCount++;
         } else if (tl.contains('obat') &&
             (condCat.contains('obat') || condName.contains('stevens'))) {
           score += 0.35;
-          matchedCount++;
         } else if (tl.contains('skincare') &&
             (condCat.contains('skincare') || condName.contains('kontak'))) {
           score += 0.35;
-          matchedCount++;
         } else if (condDesc.contains(tl) || condName.contains(tl)) {
           score += 0.25;
-          matchedCount++;
         }
       }
 
@@ -148,18 +142,18 @@ class ExpertEngine {
           if (vp.diseaseId == targetId && vp.confidence >= 0.35) {
             visualBonus = vp.confidence;
             visualNote = vp.visualNotes;
-            matchedCount++;
             break;
           }
         }
       }
 
-      if (matchedCount > 0) {
+      if (cfPakar.isFinite && cfPakar > 0 && cfPakar <= 1) {
         final symptomProb = (score * cfPakar).clamp(0.0, 1.0);
         final fused = visualBonus > 0
-            ? (0.45 * visualBonus) + (0.55 * (symptomProb > 0 ? symptomProb : visualBonus))
+            ? (0.45 * visualBonus) +
+                (0.55 * (symptomProb > 0 ? symptomProb : visualBonus))
             : symptomProb;
-        final prob = (fused * 100).clamp(18, 96).round();
+        final prob = (fused * 100).clamp(0, 100).round();
         final reasonText = visualNote.isNotEmpty
             ? '${rule['penjelasan_hasil'] ?? ''} • Visual: $visualNote'
             : '${rule['penjelasan_hasil'] ?? ''} (${cond['kategori'] ?? ''})';
@@ -173,23 +167,17 @@ class ExpertEngine {
 
     scored.sort((a, b) => b.probability.compareTo(a.probability));
 
-    // Fallback kalau input user sangat umum
-    final topList = scored.take(4).toList();
+    final seen = <String>{};
+    final topList =
+        scored.where((item) => seen.add(item.type)).take(4).toList();
     if (topList.isEmpty) {
-      topList.addAll([
-        AllergyProb(
-          type: 'Dermatitis Kontak Alergi (DCA)',
-          probability: 55,
-          reason:
-              'Gejala umum kulit tanpa pemicu spesifik; evaluasi paparan produk/benda 1-3 hari terakhir.',
-        ),
-        AllergyProb(
-          type: 'Urtikaria Akut (Biduran)',
-          probability: 40,
-          reason:
-              'Pertimbangkan pemicu cuaca, makanan, atau stres fisik.',
-        ),
-      ]);
+      return IdentificationResult(
+        results: const [],
+        severity: 'belum dinilai',
+        engine: 'offline_expert',
+        advice: 'Gejala belum cukup spesifik untuk dicocokkan dengan aturan. '
+            'Tambahkan rincian gejala atau konsultasikan dengan tenaga kesehatan.',
+      );
     }
 
     // Ambil mitigasi dari kandidat teratas
@@ -202,7 +190,7 @@ class ExpertEngine {
     topDoctorWhen = bestCond['kapan_ke_dokter'] as String? ?? '';
     final rawSev =
         (bestCond['tingkat_keparahan'] as String? ?? '').toLowerCase();
-    if (hitRedFlags.isNotEmpty || rawSev.contains('kritis') || rawSev.contains('berat')) {
+    if (rawSev.contains('kritis') || rawSev.contains('berat')) {
       topSeverity = 'berat';
     } else if (rawSev.contains('sedang')) {
       topSeverity = 'sedang';
@@ -211,7 +199,6 @@ class ExpertEngine {
     }
 
     final adviceParts = <String>[
-      if (hitRedFlags.isNotEmpty) hitRedFlags.join('\n'),
       'Saran penanganan awal: $topMitigation',
       if (topDoctorWhen.isNotEmpty) 'Segera ke dokter jika: $topDoctorWhen',
     ];
@@ -231,27 +218,5 @@ class ExpertEngine {
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty)
         .toList();
-  }
-
-  static List<String> _extractKeywords(String text) {
-    const stop = {
-      'yang', 'dan', 'atau', 'pada', 'dari', 'untuk', 'dengan', 'setelah',
-      'area', 'kulit', 'muncul', 'terasa', 'lebih', 'saat', 'tidak', 'bisa',
-      'hanya', 'sangat', 'seperti', 'dalam', 'hari', 'lama',
-    };
-    return RegExp(r'[a-z]{4,}')
-        .allMatches(text)
-        .map((m) => m.group(0)!)
-        .where((w) => !stop.contains(w))
-        .toSet()
-        .toList();
-  }
-
-  static bool _fuzzyContainsAny(String haystack, List<String> keywords) {
-    int hits = 0;
-    for (final k in keywords) {
-      if (haystack.contains(k)) hits++;
-    }
-    return hits >= 1;
   }
 }

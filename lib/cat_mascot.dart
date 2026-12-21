@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// Maskot kucing putih kawaii ala design board:
-/// badan bulat, kedip satu mata, telinga ungu, kalung ungu,
-/// pegang kaca pembesar (motif detektif).
+/// Maskot kucing ungu glossy (gaya maskot 3D ala Dot):
+/// kepala bulat bergradien, dua mata oval, pipi merona,
+/// opsional kaca pembesar putih (motif detektif).
 class CatMascot extends StatelessWidget {
   final double size;
   final bool withMagnifier;
@@ -27,123 +27,142 @@ class _CatPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final w = size.width, h = size.height;
-    final white = Paint()..color = const Color(0xFFF7F5FC);
-    final outline = Paint()
-      ..color = const Color(0xFF3B3350)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.022;
-    final purple = Paint()..color = const Color(0xFF8B5CF6);
-    final lavender = Paint()..color = const Color(0xFFA78BFA);
-    final darkEye = Paint()..color = const Color(0xFF2B2536);
+    const purpleLight = Color(0xFFC4B5FD);
+    const purpleMid = Color(0xFF8B5CF6);
+    const purpleDeep = Color(0xFF5B21B6);
+    const eyeColor = Color(0xFF1B1030);
 
-    // telinga (dengan inner ungu)
-    final ears = Path()
-      ..moveTo(w * 0.20, h * 0.34)
-      ..lineTo(w * 0.27, h * 0.12)
-      ..lineTo(w * 0.43, h * 0.24)
-      ..close()
-      ..moveTo(w * 0.80, h * 0.34)
-      ..lineTo(w * 0.73, h * 0.12)
-      ..lineTo(w * 0.57, h * 0.24)
-      ..close();
-    canvas.drawPath(ears, white);
-    canvas.drawPath(ears, outline);
-    final innerEars = Path()
-      ..moveTo(w * 0.245, h * 0.30)
-      ..lineTo(w * 0.285, h * 0.175)
-      ..lineTo(w * 0.385, h * 0.245)
-      ..close()
-      ..moveTo(w * 0.755, h * 0.30)
-      ..lineTo(w * 0.715, h * 0.175)
-      ..lineTo(w * 0.615, h * 0.245)
-      ..close();
-    canvas.drawPath(innerEars, purple);
+    final head = Rect.fromCenter(
+        center: Offset(w * 0.5, h * 0.48), width: w * 0.66, height: h * 0.56);
+
+    // Gradien glossy ala maskot 3D: terang kiri-atas, gelap kanan-bawah.
+    Paint glossy(Rect r) => Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(-0.45, -0.55),
+        radius: 1.05,
+        colors: const [purpleLight, purpleMid, purpleDeep],
+        stops: const [0.0, 0.55, 1.0],
+      ).createShader(r);
+
+    // bayangan lembut di bawah
+    canvas.drawOval(
+      Rect.fromCenter(
+          center: Offset(w * 0.5, h * 0.86), width: w * 0.46, height: h * 0.06),
+      Paint()
+        ..color = const Color(0x55000000)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.03),
+    );
+
+    // telinga membulat
+    Path ear(double tipX, double baseL, double baseR) {
+      return Path()
+        ..moveTo(w * baseL, h * 0.34)
+        ..quadraticBezierTo(w * tipX, h * 0.02, w * tipX, h * 0.10)
+        ..quadraticBezierTo(w * tipX, h * 0.04, w * baseR, h * 0.26)
+        ..close();
+    }
+
+    final earL = ear(0.24, 0.20, 0.44);
+    final earR = ear(0.76, 0.80, 0.56);
+    final earRect = Rect.fromLTWH(0, 0, w, h * 0.5);
+    canvas.drawPath(earL, glossy(earRect));
+    canvas.drawPath(earR, glossy(earRect));
+    final inner = Paint()..color = const Color(0xFFEDE9FE).withOpacity(0.55);
+    canvas.drawPath(
+        Path()
+          ..moveTo(w * 0.25, h * 0.28)
+          ..quadraticBezierTo(w * 0.25, h * 0.12, w * 0.37, h * 0.24)
+          ..close(),
+        inner);
+    canvas.drawPath(
+        Path()
+          ..moveTo(w * 0.75, h * 0.28)
+          ..quadraticBezierTo(w * 0.75, h * 0.12, w * 0.63, h * 0.24)
+          ..close(),
+        inner);
 
     // kepala
-    final head = Rect.fromCenter(
-        center: Offset(w * 0.5, h * 0.44), width: w * 0.60, height: h * 0.52);
-    canvas.drawOval(head, white);
-    canvas.drawOval(head, outline);
+    canvas.drawOval(head, glossy(head));
 
-    // mata: kanan besar (terbuka) + highlight, kiri kedip (garis lengkung)
-    canvas.drawCircle(Offset(w * 0.60, h * 0.43), w * 0.055, darkEye);
-    canvas.drawCircle(
-        Offset(w * 0.62, h * 0.405), w * 0.018, white); // highlight
-    final blink = Path()
-      ..moveTo(w * 0.33, h * 0.43)
-      ..quadraticBezierTo(w * 0.40, h * 0.485, w * 0.47, h * 0.43);
-    canvas.drawPath(
-        blink,
-        Paint()
-          ..color = const Color(0xFF2B2536)
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = w * 0.028
-          ..strokeCap = StrokeCap.round);
+    // kilau di kiri atas
+    canvas.drawOval(
+      Rect.fromCenter(
+          center: Offset(w * 0.36, h * 0.31), width: w * 0.20, height: h * 0.09),
+      Paint()
+        ..color = Colors.white.withOpacity(0.35)
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.02),
+    );
 
-    // hidung + mulut kecil
-    canvas.drawCircle(Offset(w * 0.5, h * 0.52), w * 0.018, purple);
+    // mata: dua oval vertikal (kanan kedip kalau withMagnifier false? tetap simpel)
+    for (final ex in [0.41, 0.59]) {
+      canvas.drawOval(
+        Rect.fromCenter(
+            center: Offset(w * ex, h * 0.47), width: w * 0.065, height: h * 0.10),
+        Paint()..color = eyeColor,
+      );
+      canvas.drawCircle(Offset(w * (ex + 0.012), h * 0.45), w * 0.014,
+          Paint()..color = Colors.white.withOpacity(0.9));
+    }
+
+    // pipi merona
+    final blush = Paint()
+      ..color = const Color(0xFFF9A8D4).withOpacity(0.45)
+      ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.015);
+    canvas.drawOval(
+        Rect.fromCenter(
+            center: Offset(w * 0.31, h * 0.56), width: w * 0.09, height: h * 0.04),
+        blush);
+    canvas.drawOval(
+        Rect.fromCenter(
+            center: Offset(w * 0.69, h * 0.56), width: w * 0.09, height: h * 0.04),
+        blush);
+
+    // mulut kecil
     final mouth = Path()
-      ..moveTo(w * 0.5, h * 0.545)
-      ..quadraticBezierTo(w * 0.47, h * 0.575, w * 0.45, h * 0.545)
-      ..moveTo(w * 0.5, h * 0.545)
-      ..quadraticBezierTo(w * 0.53, h * 0.575, w * 0.55, h * 0.545);
+      ..moveTo(w * 0.47, h * 0.555)
+      ..quadraticBezierTo(w * 0.485, h * 0.575, w * 0.5, h * 0.555)
+      ..quadraticBezierTo(w * 0.515, h * 0.575, w * 0.53, h * 0.555);
     canvas.drawPath(
         mouth,
         Paint()
-          ..color = const Color(0xFF3B3350)
+          ..color = eyeColor
           ..style = PaintingStyle.stroke
-          ..strokeWidth = w * 0.015);
+          ..strokeWidth = w * 0.014
+          ..strokeCap = StrokeCap.round);
 
-    // kalung/bandana ungu
-    final collar = Rect.fromLTWH(w * 0.30, h * 0.635, w * 0.40, h * 0.05);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(collar, Radius.circular(w * 0.03)), purple);
-
-    // kumis
+    // kumis tipis putih
     final whisker = Paint()
-      ..color = const Color(0xFF8A8499)
-      ..strokeWidth = w * 0.012
+      ..color = Colors.white.withOpacity(0.55)
+      ..strokeWidth = w * 0.010
       ..strokeCap = StrokeCap.round;
-    for (final dy in [-0.03, 0.0, 0.03]) {
-      canvas.drawLine(Offset(w * 0.38, h * 0.53 + dy * h),
-          Offset(w * 0.24, h * 0.50 + dy * h), whisker);
-      canvas.drawLine(Offset(w * 0.62, h * 0.53 + dy * h),
-          Offset(w * 0.76, h * 0.50 + dy * h), whisker);
+    for (final dy in [-0.02, 0.015]) {
+      canvas.drawLine(Offset(w * 0.30, h * (0.53 + dy)),
+          Offset(w * 0.19, h * (0.51 + dy * 1.6)), whisker);
+      canvas.drawLine(Offset(w * 0.70, h * (0.53 + dy)),
+          Offset(w * 0.81, h * (0.51 + dy * 1.6)), whisker);
     }
 
-    // kaca pembesar (kanan bawah)
+    // kaca pembesar putih (motif detektif)
     if (withMagnifier) {
-      final cx = w * 0.76, cy = h * 0.70, r = w * 0.14;
-      final lensPaint = Paint()..color = const Color(0xFFEDE9FF).withOpacity(.25);
-      canvas.drawCircle(Offset(cx, cy), r, lensPaint);
-      final lensStroke = Paint()
-        ..color = const Color(0xFFA78BFA)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = w * 0.03;
-      canvas.drawCircle(Offset(cx, cy), r, lensStroke);
-      final handle = Paint()
-        ..color = const Color(0xFFA78BFA)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = w * 0.045
-        ..strokeCap = StrokeCap.round;
-      canvas.drawLine(Offset(cx + r * 0.72, cy + r * 0.72),
-          Offset(cx + r * 1.35, cy + r * 1.35), handle);
+      final cx = w * 0.79, cy = h * 0.72, r = w * 0.12;
+      canvas.drawCircle(
+          Offset(cx, cy), r, Paint()..color = Colors.white.withOpacity(0.18));
+      canvas.drawCircle(
+          Offset(cx, cy),
+          r,
+          Paint()
+            ..color = Colors.white
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = w * 0.028);
+      canvas.drawLine(
+          Offset(cx + r * 0.72, cy + r * 0.72),
+          Offset(cx + r * 1.4, cy + r * 1.4),
+          Paint()
+            ..color = Colors.white
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = w * 0.045
+            ..strokeCap = StrokeCap.round);
     }
-
-    // sparkle bintang kecil ungu
-    void sparkle(double x, double y, double s) {
-      final p = Path()
-        ..moveTo(x, y - s)
-        ..quadraticBezierTo(x, y, x + s, y)
-        ..quadraticBezierTo(x, y, x, y + s)
-        ..quadraticBezierTo(x, y, x - s, y)
-        ..quadraticBezierTo(x, y, x, y - s);
-      canvas.drawPath(p, lavender);
-    }
-
-    sparkle(w * 0.14, h * 0.22, w * 0.045);
-    sparkle(w * 0.88, h * 0.18, w * 0.035);
-    sparkle(w * 0.12, h * 0.62, w * 0.03);
   }
 
   @override

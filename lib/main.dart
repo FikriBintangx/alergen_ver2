@@ -2,24 +2,26 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'dart:ui' show FontFeature;
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'rag_service.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:liquid_glass_widgets/liquid_glass_widgets.dart';
 
 import 'allergy_detail_screen.dart';
+import 'backoffice_ai.dart';
 import 'cat_mascot.dart';
+import 'chat_controller.dart';
 import 'chat_screen.dart';
-import 'fab_bar.dart';
+import 'data_loader.dart';
+import 'dot_ui.dart';
 import 'history_screen.dart';
 import 'local_db.dart';
 import 'native_ui.dart';
+import 'expert_engine.dart';
+import 'screening_record.dart';
 import 'scan_label_screen.dart';
 import 'skin_vision_service.dart';
-import 'backoffice_ai.dart';
-import 'data_loader.dart';
 import 'theme.dart';
 
 Future<void> main() async {
@@ -27,21 +29,20 @@ Future<void> main() async {
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   try {
     final savedTheme = await LocalDb.getMeta('theme_mode');
-    AppTheme.setDark(savedTheme == 'dark');
+    // Default gelap (gaya Dot); light cuma kalau user pernah pilih.
+    AppTheme.setDark(savedTheme != 'light');
   } catch (_) {}
   _applySystemBars(AppTheme.isDark);
-  runApp(const AlergiQApp());
+  await LiquidGlassWidgets.initialize(enablePerformanceMonitor: false);
+  runApp(LiquidGlassWidgets.wrap(
+    theme: const GlassThemeData.ios27(),
+    brightnessResolver: Theme.maybeBrightnessOf,
+    child: const AlergiQApp(),
+  ));
 }
 
 void _applySystemBars(bool dark) {
-  SystemChrome.setSystemUIOverlayStyle(SystemUiOverlayStyle(
-    statusBarColor: Colors.transparent,
-    statusBarIconBrightness: dark ? Brightness.light : Brightness.dark,
-    statusBarBrightness: dark ? Brightness.dark : Brightness.light,
-    systemNavigationBarColor: Colors.transparent,
-    systemNavigationBarDividerColor: Colors.transparent,
-    systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
-  ));
+  SystemChrome.setSystemUIOverlayStyle(AppTheme.overlayStyle(dark));
 }
 
 Future<void> showAlergiQPopup(
@@ -55,7 +56,7 @@ Future<void> showAlergiQPopup(
     builder: (ctx) => Dialog(
       backgroundColor: AppTheme.surface,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(28),
         side: BorderSide(color: AppTheme.borderSubtle),
       ),
       child: Padding(
@@ -126,8 +127,8 @@ class AlergiQApp extends StatelessWidget {
   );
 
   static ThemeData _buildObsidianDarkTheme(ThemeData base) {
-    const obsidianBg = Color(0xFF09090D);
-    const obsidianSurface = Color(0xFF111118);
+    const obsidianBg = Color(0xFF000000);
+    const obsidianSurface = Color(0xFF1F1F1F);
     return base.copyWith(
       scaffoldBackgroundColor: obsidianBg,
       colorScheme: base.colorScheme.copyWith(
@@ -186,8 +187,32 @@ class _MainNavState extends State<MainNav> {
 
   int _idx = 0;
   int _themeTapTick = 0;
-  final List<int> _tapTicks = [0, 0, 0, 0];
   final Set<int> _visited = {0};
+  final _chats = ChatController(LocalDb.chats);
+  bool _historyStartsOnChat = false;
+
+  @override
+  void dispose() {
+    _chats.dispose();
+    super.dispose();
+  }
+
+  Future<void> _openChat(int? thread) async {
+    FocusScope.of(context).unfocus();
+    try {
+      await _chats.open(thread);
+      if (mounted) _selectTab(2);
+    } catch (_) {
+      if (mounted) showFloatingToast(context, 'Percakapan gagal dibuka');
+    }
+  }
+
+  void _openChatHistory() {
+    _historyStartsOnChat = true;
+    _historyKey.currentState?.showChats();
+    _selectTab(3);
+  }
+
   final GlobalKey<HistoryScreenState> _historyKey =
       GlobalKey<HistoryScreenState>();
 
@@ -196,20 +221,25 @@ class _MainNavState extends State<MainNav> {
     return switch (index) {
       0 => const LoginScreen(),
       1 => const ScanLabelScreen(),
-      2 => const ChatScreen(),
-      3 => HistoryScreen(key: _historyKey),
+      2 => ChatScreen(chats: _chats, onHistory: _openChatHistory, active: _idx == 2),
+      3 => HistoryScreen(
+          key: _historyKey,
+          chats: _chats,
+          startOnChat: _historyStartsOnChat,
+          onOpenChat: _openChat,
+        ),
       _ => const SizedBox.shrink(),
     };
   }
 
   void _selectTab(int i) {
     AppHaptics.selection();
+    if (i != _idx) FocusScope.of(context).unfocus();
     setState(() {
       _idx = i;
-      _tapTicks[i]++;
       _visited.add(i);
     });
-    if (i == 3) {
+    if (i == 3 && _historyKey.currentState != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         _historyKey.currentState?.refresh();
       });
@@ -226,29 +256,6 @@ class _MainNavState extends State<MainNav> {
   @override
   Widget build(BuildContext context) {
     Theme.of(context);
-    const navItems = [
-      (
-        icon: Icons.home_outlined,
-        selectedIcon: Icons.home,
-        label: 'Mulai',
-      ),
-      (
-        icon: Icons.document_scanner_outlined,
-        selectedIcon: Icons.document_scanner,
-        label: 'Scan Label',
-      ),
-      (
-        icon: Icons.chat_bubble_outline,
-        selectedIcon: Icons.chat_bubble,
-        label: 'Tanya AI',
-      ),
-      (
-        icon: Icons.history,
-        selectedIcon: Icons.history_rounded,
-        label: 'Riwayat',
-      ),
-    ];
-
     return Scaffold(
       extendBody: true,
       body: IndexedStack(
@@ -268,21 +275,11 @@ class _MainNavState extends State<MainNav> {
           );
         }),
       ),
-      bottomNavigationBar: LiquidGlassFabBar(
-        items: navItems
-            .map((e) => FabBarItem(
-                  label: e.label,
-                  icon: e.icon,
-                  selectedIcon: e.selectedIcon,
-                ))
-            .toList(),
+      bottomNavigationBar: DotNavBar(
         currentIndex: _idx,
         onSelect: _selectTab,
-        onFabTap: _toggleTheme,
-        fabLabel: AppTheme.isDark ? 'Mode Terang' : 'Mode Gelap',
-        accentColor: AppTheme.accent,
-        isDark: AppTheme.isDark,
-        fabChild: _AnimatedThemeToggle(
+        onToggleTheme: _toggleTheme,
+        themeIcon: _AnimatedThemeToggle(
           isDark: AppTheme.isDark,
           tapTick: _themeTapTick,
         ),
@@ -321,6 +318,43 @@ void showDisclaimer(BuildContext context) {
       ],
     ),
   );
+}
+
+class _AgeAndGenderFields extends StatelessWidget {
+  const _AgeAndGenderFields({
+    required this.age,
+    required this.label,
+    required this.gender,
+    required this.onChanged,
+  });
+
+  final TextField age;
+  final String label;
+  final String gender;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final picker = DotChoiceField(
+      label: label,
+      value: gender,
+      options: const ['Laki-laki', 'Perempuan'],
+      onChanged: onChanged,
+    );
+    final scale = MediaQuery.textScalerOf(context).scale(16) / 16;
+    return LayoutBuilder(builder: (context, constraints) {
+      // Sisakan ruang untuk "Perempuan" saat layar sempit atau teks besar.
+      final width = constraints.maxWidth / scale;
+      if (width < 240) {
+        return Column(children: [age, const SizedBox(height: 12), picker]);
+      }
+      return Row(children: [
+        Expanded(flex: 2, child: age),
+        const SizedBox(width: 10),
+        Expanded(flex: width < 270 ? 4 : 3, child: picker),
+      ]);
+    });
+  }
 }
 
 // ══════════════════════════════ SCREEN 1: PROFIL KULIT & MULAI ══════════════════════════════
@@ -432,20 +466,26 @@ class _LoginScreenState extends State<LoginScreen> {
     Theme.of(context);
     final hasProfile = _savedProfile != null && !_editingProfile;
     return Scaffold(
-      body: SafeArea(
-        bottom: false,
-        child: Stack(children: [
-          Positioned(top: -40, right: -40, child: _decoCircle(140)),
-          Positioned(bottom: -30, left: -50, child: _decoCircle(120)),
-          SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-                24, 20, 24, AppTheme.navBarClearance),
+      body: Container(
+        constraints: const BoxConstraints.expand(),
+        decoration: BoxDecoration(
+          gradient: RadialGradient(
+            center: const Alignment(0, -0.77),
+            radius: 0.58,
+            colors: [
+              AppTheme.brand.withValues(alpha: AppTheme.isDark ? .19 : .12),
+              AppTheme.bg,
+            ],
+          ),
+        ),
+        child: SafeArea(
+          bottom: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 6, 20, AppTheme.navBarClearance),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const SizedBox(height: 8),
-                const Center(child: RepaintBoundary(child: CatMascot(size: 132))),
-                const SizedBox(height: 8),
+                const Center(child: CatMascot(size: 100)),
                 Center(
                   child: TweenAnimationBuilder<double>(
                     tween: Tween(begin: 0.0, end: 1.0),
@@ -465,7 +505,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           children: [
                             TextSpan(
                               text: 'Q',
-                              style: TextStyle(color: AppTheme.accentDeep),
+                              style: TextStyle(color: AppTheme.brand),
                             ),
                           ],
                         ),
@@ -485,18 +525,21 @@ class _LoginScreenState extends State<LoginScreen> {
                 Center(
                   child: Text(
                     'Kenali alergi & kondisi kulitmu secara offline',
-                    style: TextStyle(color: AppTheme.muted, fontSize: 13.5),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppTheme.text.withValues(alpha: .72),
+                      fontSize: 13.5,
+                    ),
                   ),
                 ),
-                const SizedBox(height: 24),
+                const SizedBox(height: 16),
                 if (hasProfile) ...[
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: AppTheme.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                          color: AppTheme.accent.withOpacity(.4)),
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: AppTheme.borderSubtle),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -541,13 +584,14 @@ class _LoginScreenState extends State<LoginScreen> {
                           ],
                         ),
                         const SizedBox(height: 16),
-                        ElevatedButton.icon(
+                        DotGlassAction(
                           onPressed: () {
                             HapticFeedback.selectionClick();
                             _goNext(context);
                           },
-                          icon: const Icon(Icons.arrow_forward, size: 18),
-                          label: const Text('Mulai Skrining'),
+                          icon: Icons.arrow_forward_rounded,
+                          primary: true,
+                          label: 'Mulai Skrining',
                         ),
                         const SizedBox(height: 10),
                         Row(
@@ -576,12 +620,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                 ] else ...[
-                  // Opsi 1: Isi Data Diri (Sinkron ke Skrining Kulit)
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: AppTheme.surface,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(28),
                       border: Border.all(color: AppTheme.borderSubtle),
                     ),
                     child: Column(
@@ -594,7 +637,7 @@ class _LoginScreenState extends State<LoginScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Opsi 1: Isi Data Diri (Opsional)',
+                                'Data diri (opsional)',
                                 style: TextStyle(
                                   color: AppTheme.text,
                                   fontSize: 15,
@@ -613,7 +656,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          'Otomatis sinkron ke skrining penyakit kulit & alergi.',
+                          'Data ini akan dipakai saat skrining kulit dan alergi.',
                           style:
                               TextStyle(color: AppTheme.muted, fontSize: 12),
                         ),
@@ -627,58 +670,28 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                         ),
                         const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              flex: 2,
-                              child: TextField(
-                                controller: _ageCtrl,
-                                keyboardType: TextInputType.number,
-                                textInputAction: TextInputAction.next,
-                                decoration: const InputDecoration(
-                                  labelText: 'Umur',
-                                  hintText: 'cth: 22',
-                                ),
-                              ),
+                        _AgeAndGenderFields(
+                          age: TextField(
+                            controller: _ageCtrl,
+                            keyboardType: TextInputType.number,
+                            textInputAction: TextInputAction.next,
+                            decoration: const InputDecoration(
+                              labelText: 'Umur',
+                              hintText: 'cth: 22',
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              flex: 3,
-                              child: DropdownButtonFormField<String>(
-                                value: _gender,
-                                dropdownColor: AppTheme.surface2,
-                                decoration: const InputDecoration(
-                                    labelText: 'Jenis Kelamin'),
-                                items: const [
-                                  DropdownMenuItem(
-                                      value: 'Laki-laki',
-                                      child: Text('Laki-laki')),
-                                  DropdownMenuItem(
-                                      value: 'Perempuan',
-                                      child: Text('Perempuan')),
-                                ],
-                                onChanged: (v) =>
-                                    setState(() => _gender = v ?? _gender),
-                              ),
-                            ),
-                          ],
+                          ),
+                          label: 'Jenis Kelamin',
+                          gender: _gender,
+                          onChanged: (v) => setState(() => _gender = v),
                         ),
                         const SizedBox(height: 12),
-                        DropdownButtonFormField<String>(
+                        DotChoiceField(
+                          label: 'Tipe Kulit',
                           value: _skinType,
-                          dropdownColor: AppTheme.surface2,
-                          decoration: const InputDecoration(
-                            labelText: 'Tipe Kulit',
-                            prefixIcon: Icon(Icons.spa_outlined),
-                          ),
-                          items: _skinTypes
-                              .map((t) => DropdownMenuItem(
-                                    value: t,
-                                    child: Text(t),
-                                  ))
-                              .toList(),
+                          options: _skinTypes,
+                          icon: Icons.spa_outlined,
                           onChanged: (v) =>
-                              setState(() => _skinType = v ?? _skinType),
+                              setState(() => _skinType = v),
                         ),
                         const SizedBox(height: 12),
                         Text(
@@ -689,73 +702,44 @@ class _LoginScreenState extends State<LoginScreen> {
                               fontWeight: FontWeight.w500),
                         ),
                         const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: ChoiceChip(
-                                label: const Center(child: Text('Tidak ada')),
-                                selected: _history == 'no',
-                                selectedColor: AppTheme.accent,
-                                backgroundColor: AppTheme.surface2,
-                                labelStyle: TextStyle(
-                                  color: _history == 'no'
-                                      ? AppTheme.onAccent
-                                      : AppTheme.text,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                onSelected: (_) =>
-                                    setState(() => _history = 'no'),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: ChoiceChip(
-                                label: const Center(child: Text('Ada')),
-                                selected: _history == 'yes',
-                                selectedColor: AppTheme.accent,
-                                backgroundColor: AppTheme.surface2,
-                                labelStyle: TextStyle(
-                                  color: _history == 'yes'
-                                      ? AppTheme.onAccent
-                                      : AppTheme.text,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                onSelected: (_) =>
-                                    setState(() => _history = 'yes'),
-                              ),
-                            ),
-                          ],
+                        DotModePicker(
+                          first: 'Tidak ada',
+                          second: 'Ada',
+                          selected: _history == 'yes' ? 1 : 0,
+                          onSelect: (i) {
+                            AppHaptics.selection();
+                            setState(() => _history = i == 0 ? 'no' : 'yes');
+                          },
                         ),
                         const SizedBox(height: 16),
-                        ElevatedButton.icon(
+                        DotGlassAction(
                           onPressed: _busy
                               ? null
                               : () {
                                   HapticFeedback.selectionClick();
                                   _saveProfileAndStart();
                                 },
-                          icon: const Icon(Icons.arrow_forward, size: 18),
-                          label: const Text('Simpan & Mulai Skrining'),
+                          icon: Icons.arrow_forward_rounded,
+                          primary: true,
+                          label: 'Simpan & Mulai Skrining',
                         ),
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  // Opsi 2: Langsung Mulai Tanpa Isi Data
-                  OutlinedButton.icon(
+                  const SizedBox(height: 12),
+                  DotGlassAction(
                     onPressed: () {
                       HapticFeedback.selectionClick();
                       _goNext(context);
                     },
-                    icon: const Icon(Icons.flash_on_outlined, size: 18),
-                    label: const Text('Langsung Mulai Tanpa Isi Data'),
+                    icon: Icons.bolt_rounded,
+                    label: 'Mulai tanpa isi data',
                   ),
                 ],
-                const SizedBox(height: 140),
               ],
             ),
           ),
-        ]),
+        ),
       ),
     );
   }
@@ -770,15 +754,6 @@ class _LoginScreenState extends State<LoginScreen> {
         child: Text(
           label,
           style: TextStyle(color: AppTheme.text, fontSize: 11.5),
-        ),
-      );
-
-  Widget _decoCircle(double d) => Container(
-        width: d,
-        height: d,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: AppTheme.bubble.withOpacity(.25),
         ),
       );
 
@@ -1001,6 +976,18 @@ class _SymptomScreenState extends State<SymptomScreen> {
                     return;
                   }
                   HapticFeedback.lightImpact();
+                  final current = [
+                    for (final i in _selected) _symptoms[i]['label'] as String,
+                    if (_otherCtrl.text.trim().isNotEmpty) _otherCtrl.text.trim(),
+                  ];
+                  final alert = ExpertEngine.urgent(current);
+                  if (alert != null) {
+                    Navigator.push(context, MaterialPageRoute(
+                      builder: (_) => ResultScreen(result: alert, symptoms: current,
+                        disclaimer: 'Skrining ini tidak menggantikan pemeriksaan dokter.'),
+                    ));
+                    return;
+                  }
                   Navigator.push(
                     context,
                     MaterialPageRoute(
@@ -1066,12 +1053,16 @@ class _PhotoScreenState extends State<PhotoScreen> {
       _visionResult = null;
       _analyzingPhoto = true;
     });
-    final res = await SkinVisionService.analyze(file);
-    if (mounted) {
-      setState(() {
-        _visionResult = res;
-        _analyzingPhoto = false;
-      });
+    try {
+      final res = await SkinVisionService.analyze(file)
+          .timeout(const Duration(seconds: 15));
+      if (mounted && _image == file) setState(() => _visionResult = res);
+    } catch (_) {
+      if (mounted && _image == file) {
+        showFloatingToast(context, 'Foto belum bisa dianalisis. Lanjutkan dengan gejala.');
+      }
+    } finally {
+      if (mounted && _image == file) setState(() => _analyzingPhoto = false);
     }
   }
 
@@ -1162,6 +1153,7 @@ class _PhotoScreenState extends State<PhotoScreen> {
                                 onPressed: () => setState(() {
                                   _image = null;
                                   _visionResult = null;
+                                  _analyzingPhoto = false;
                                 }),
                                 icon: const CircleAvatar(
                                   radius: 15,
@@ -1343,32 +1335,20 @@ class _PhotoScreenState extends State<PhotoScreen> {
                               color: AppTheme.text,
                               fontWeight: FontWeight.w600)),
                       const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        value:
-                            _location == 'Belum dipilih' ? null : _location,
-                        dropdownColor: AppTheme.surface2,
-                        decoration:
-                            const InputDecoration(labelText: 'Area tubuh'),
-                        items: _locations
-                            .map((l) => DropdownMenuItem(
-                                value: l, child: Text(l)))
-                            .toList(),
+                      DotChoiceField(
+                        label: 'Area tubuh',
+                        value: _location,
+                        options: _locations,
                         onChanged: (v) =>
-                            setState(() => _location = v ?? _location),
+                            setState(() => _location = v),
                       ),
                       const SizedBox(height: 12),
-                      DropdownButtonFormField<String>(
-                        value:
-                            _duration == 'Belum dipilih' ? null : _duration,
-                        dropdownColor: AppTheme.surface2,
-                        decoration:
-                            const InputDecoration(labelText: 'Durasi'),
-                        items: _durations
-                            .map((d) => DropdownMenuItem(
-                                value: d, child: Text(d)))
-                            .toList(),
+                      DotChoiceField(
+                        label: 'Durasi',
+                        value: _duration,
+                        options: _durations,
                         onChanged: (v) =>
-                            setState(() => _duration = v ?? _duration),
+                            setState(() => _duration = v),
                       ),
                       const SizedBox(height: 12),
                       TextField(
@@ -1422,6 +1402,8 @@ class _QuestionnaireScreenState extends State<QuestionnaireScreen> {
   String? _skinType;
   final _historyCtrl = TextEditingController();
   final Set<String> _triggers = {};
+  final _details = <String>{};
+  late final Future<AllergenData> _dataset = AllergenData.load();
   bool _loading = false;
   String? _error;
 
@@ -1436,9 +1418,9 @@ class _QuestionnaireScreenState extends State<QuestionnaireScreen> {
   }
 
   Future<void> _prefillFromProfile() async {
-    final raw = await LocalDb.getMeta('user_profile');
-    if (raw == null || raw.isEmpty) return;
     try {
+      final raw = await LocalDb.getMeta('user_profile');
+      if (raw == null || raw.isEmpty) return;
       final map = jsonDecode(raw) as Map<String, dynamic>;
       if (!mounted) return;
       setState(() {
@@ -1462,56 +1444,94 @@ class _QuestionnaireScreenState extends State<QuestionnaireScreen> {
   }
 
   Future<void> _submit() async {
-    HapticFeedback.lightImpact();
+    if (_loading) return;
+    FocusScope.of(context).unfocus();
     setState(() {
       _loading = true;
       _error = null;
     });
+    final symptoms = [...widget.symptoms, ..._details];
+    final triggers = _triggers.toList();
+    final history = _history == 'yes' ? 'Ya — ${_historyCtrl.text}' : 'Tidak ada';
+    final contextNotes = [
+      if (int.tryParse(_ageCtrl.text) != null) 'Usia ${_ageCtrl.text}',
+      _gender,
+      if (_skinType != null) 'Tipe kulit $_skinType',
+      'Riwayat alergi $history',
+      if (widget.photoNote?.isNotEmpty ?? false) widget.photoNote!,
+    ].join('. ');
     try {
-      String? photoNote = widget.photoNote;
-      if (_skinType != null && _skinType!.isNotEmpty) {
-        final skinNote = 'Tipe kulit: $_skinType';
-        photoNote = photoNote == null || photoNote.isEmpty
-            ? skinNote
-            : '$photoNote. $skinNote';
-      }
-      if (widget.image != null) {
-        final autoNote = await BackofficeAi.photoNoteFromImage(widget.image!);
-        photoNote = photoNote == null || photoNote.isEmpty
-            ? autoNote
-            : '$photoNote. $autoNote';
-      }
-      final historyText = _history == 'yes'
-          ? 'Ya — ${_historyCtrl.text}'
-          : 'Tidak ada';
-      final result = await BackofficeAi.identify(
-        symptoms:
-            widget.symptoms.isEmpty ? ['tidak disebutkan'] : widget.symptoms,
-        age: int.tryParse(_ageCtrl.text) ?? 25,
-        gender: _gender,
-        allergyHistory: historyText,
-        triggers: _triggers.isEmpty ? ['tidak disebutkan'] : _triggers.toList(),
-        photoNote: photoNote,
+      final result = await ExpertEngine.identify(
+        symptoms: symptoms,
+        allergyHistory: history,
+        triggers: triggers,
+        photoNote: widget.photoNote,
         visionPredictions: widget.visionPredictions,
       );
-      if (!mounted) return;
-      Navigator.pushReplacement(
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      Navigator.push(
         context,
-        MaterialPageRoute(
-            builder: (_) => ResultScreen(
-                result: result,
-                symptoms: widget.symptoms,
-                triggers: _triggers.toList(),
-                disclaimer:
-                    'Hasil identifikasi ini BUKAN diagnosis medis. Konsultasikan dengan dokter.')),
+        MaterialPageRoute(builder: (_) => ResultScreen(
+          result: result, symptoms: symptoms, triggers: triggers,
+          contextNotes: contextNotes,
+          disclaimer: 'Skor menunjukkan kecocokan aturan, bukan peluang diagnosis. '
+              'Konsultasikan dengan dokter untuk pemeriksaan.',
+        )),
       );
-    } catch (e) {
-      setState(() {
-        _loading = false;
-        _error = 'Gagal identifikasi: $e';
-      });
+    } catch (_) {
+      if (mounted) setState(() => _error = 'Data skrining belum bisa dimuat. Coba lagi.');
+    } finally {
+      if (mounted) setState(() => _loading = false);
     }
   }
+
+  Widget _detailOptions() => FutureBuilder<AllergenData>(
+    future: _dataset,
+    builder: (context, snapshot) {
+      final indicators = [...?snapshot.data?.indicators];
+      final terms = widget.symptoms.join(' ').toLowerCase()
+          .split(RegExp(r'[^a-z]+')).where((word) => word.length >= 4 && word != 'kulit');
+      bool relevant(Map<String, dynamic> row) =>
+          terms.any((term) => row['nama_gejala'].toString().toLowerCase().contains(term));
+      indicators.sort((a, b) {
+        if (relevant(a) != relevant(b)) return relevant(a) ? -1 : 1;
+        return a['id'].toString().compareTo(b['id'].toString());
+      });
+      if (indicators.isEmpty) return const SizedBox.shrink();
+      return Card(
+        child: ExpansionTile(
+          leading: Icon(Icons.checklist_rounded, color: AppTheme.accent),
+          title: Text('Rincian gejala (${_details.length})',
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+          subtitle: const Text('Pilih ciri yang sesuai agar hasil lebih spesifik.',
+              style: TextStyle(fontSize: 12)),
+          children: [
+            for (final item in indicators)
+              if (item['nama_gejala'] is String)
+                CheckboxListTile(
+                  dense: true,
+                  title: Text(item['nama_gejala'] as String),
+                  value: _details.contains(item['nama_gejala']),
+                  onChanged: _loading ? null : (selected) {
+                    final label = item['nama_gejala'] as String;
+                    setState(() {
+                      if (selected == true) {
+                        _details.add(label);
+                      } else {
+                        _details.remove(label);
+                      }
+                    });
+                    if (selected == true &&
+                        ['ya', 'true', '1'].contains(item['is_red_flag'].toString().toLowerCase())) {
+                      _submit();
+                    }
+                  },
+                ),
+          ],
+        ),
+      );
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -1535,6 +1555,8 @@ class _QuestionnaireScreenState extends State<QuestionnaireScreen> {
                       color: AppTheme.text)),
               const SizedBox(height: 20),
 
+              _detailOptions(),
+              const SizedBox(height: 12),
               // Informasi Pribadi
               Card(
                 child: Padding(
@@ -1547,35 +1569,19 @@ class _QuestionnaireScreenState extends State<QuestionnaireScreen> {
                               color: AppTheme.text,
                               fontWeight: FontWeight.w600)),
                       const SizedBox(height: 12),
-                      Row(children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _ageCtrl,
-                            keyboardType: TextInputType.number,
-                            decoration: const InputDecoration(
-                                labelText: 'Usia', hintText: 'cth: 25'),
+                      _AgeAndGenderFields(
+                        age: TextField(
+                          controller: _ageCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Usia',
+                            hintText: 'cth: 25',
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: DropdownButtonFormField<String>(
-                            value: _gender,
-                            dropdownColor: AppTheme.surface2,
-                            decoration:
-                                const InputDecoration(labelText: 'Gender'),
-                            items: const [
-                              DropdownMenuItem(
-                                  value: 'Laki-laki',
-                                  child: Text('Laki-laki')),
-                              DropdownMenuItem(
-                                  value: 'Perempuan',
-                                  child: Text('Perempuan')),
-                            ],
-                            onChanged: (v) =>
-                                setState(() => _gender = v ?? _gender),
-                          ),
-                        ),
-                      ]),
+                        label: 'Gender',
+                        gender: _gender,
+                        onChanged: (v) => setState(() => _gender = v),
+                      ),
                     ],
                   ),
                 ),
@@ -1693,7 +1699,7 @@ class _QuestionnaireScreenState extends State<QuestionnaireScreen> {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Gagal memproses identifikasi. Periksa data atau coba lagi.',
+                          _error!,
                           style: TextStyle(
                               color: AppTheme.text, fontSize: 12.5),
                         ),
@@ -1716,12 +1722,13 @@ class _QuestionnaireScreenState extends State<QuestionnaireScreen> {
                         _submit();
                       },
                 child: _loading
-                    ? const Row(
+                    ? Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          IosActivitySpinner(size: 18, color: Colors.white),
-                          SizedBox(width: 10),
-                          Text('Menganalisis gejala...'),
+                          IosActivitySpinner(
+                              size: 18, color: AppTheme.onAccent),
+                          const SizedBox(width: 10),
+                          const Text('Menganalisis gejala...'),
                         ],
                       )
                     : const Text('Lihat Hasil'),
@@ -1737,6 +1744,7 @@ class _QuestionnaireScreenState extends State<QuestionnaireScreen> {
 // ══════════════════════════════ SCREEN 5: HASIL ══════════════════════════════
 class ResultScreen extends StatefulWidget {
   final IdentificationResult result;
+  final String contextNotes;
   final String disclaimer;
   final List<String> symptoms;
   final List<String> triggers;
@@ -1744,6 +1752,7 @@ class ResultScreen extends StatefulWidget {
     super.key,
     required this.result,
     required this.disclaimer,
+    this.contextNotes = '',
     this.symptoms = const [],
     this.triggers = const [],
   });
@@ -1753,7 +1762,9 @@ class ResultScreen extends StatefulWidget {
 }
 
 class _ResultScreenState extends State<ResultScreen> {
+  late final _record = ScreeningRecord(widget.result, widget.symptoms, widget.triggers);
   bool _saved = false;
+  bool _saving = false;
   bool _aiValidating = false;
   bool _aiValidated = false;
   String? _aiSummary;
@@ -1761,32 +1772,58 @@ class _ResultScreenState extends State<ResultScreen> {
   IdentificationResult get result => widget.result;
   String get disclaimer => widget.disclaimer;
 
+  Future<void> _save() async {
+    if (_saving || _saved) return;
+    HapticFeedback.mediumImpact();
+    setState(() => _saving = true);
+    try {
+      await _record.save();
+      if (!mounted) return;
+      setState(() => _saved = true);
+      showFloatingToast(context, _aiValidating
+          ? 'Hasil tersimpan. Ringkasan AI akan ditambahkan saat selesai.'
+          : _aiSummary != null ? 'Hasil dan ringkasan AI tersimpan' : 'Hasil tersimpan ke Riwayat');
+    } catch (_) {
+      if (mounted) showFloatingToast(context, 'Gagal menyimpan hasil. Coba lagi.', isError: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
   Future<void> _runAiValidation() async {
     if (_aiValidating || _aiValidated) return;
     setState(() => _aiValidating = true);
+    final record = _record;
+    final prompt = [
+      'Jelaskan hasil skrining AlergiQ dan langkah selanjutnya secara singkat.',
+      'Gejala: ${widget.symptoms.join(', ')}',
+      'Pemicu yang dicurigai: ${widget.triggers.join(', ')}',
+      widget.contextNotes,
+      for (final item in result.results) 'Kecocokan aturan ${item.label}: ${item.reason}',
+      'Saran skrining: ${result.advice}',
+    ].join('\n');
     try {
-      final top = result.results.isNotEmpty ? result.results.first : null;
-      final othersText = result.results
-          .skip(1)
-          .map((e) => '${e.label} (${e.probability}%): ${e.reason}')
-          .join('; ');
-      final prompt =
-          'Validasi hasil skrining AlergiQ berikut dan rangkum dengan singkat tanpa simbol Markdown:\n'
-          'Kondisi utama: ${top?.label ?? '-'} (${top?.probability ?? 0}%) - ${top?.reason ?? ''}\n'
-          'Tingkat keparahan: ${result.severity}\n'
-          'Kemungkinan lain: $othersText\n'
-          'Saran awal: ${result.advice}\n\n'
-          'Tugasmu: 1) Cek apakah ringkasan sudah tepat atau ada yang perlu diluruskan, 2) Jelaskan singkat kenapa kondisi ini paling mungkin, 3) Berikan ringkasan tindakan paling penting.';
-      final res = await RagService().ask(prompt);
-      if (!mounted) return;
-      setState(() {
-        _aiSummary = res.answer;
+      final text = await BackofficeAi.explainScreening(prompt);
+      if (text == null) {
+        if (mounted) showFloatingToast(context, 'AI belum tersedia. Hasil lokal tetap bisa disimpan.');
+        return;
+      }
+      // Persist even if the user already left this page after pressing Save.
+      if (mounted) setState(() {
+        _aiSummary = text;
         _aiValidated = true;
-        _aiValidating = false;
       });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() => _aiValidating = false);
+      try {
+        await record.attachSummary(text);
+        if (mounted && _saved) showFloatingToast(context, 'Ringkasan AI ditambahkan ke Riwayat');
+      } catch (_) {
+        if (mounted) {
+          setState(() => _saved = false);
+          showFloatingToast(context, 'Ringkasan AI belum tersimpan. Coba simpan lagi.', isError: true);
+        }
+      }
+    } finally {
+      if (mounted) setState(() => _aiValidating = false);
     }
   }
 
@@ -1906,20 +1943,12 @@ class _ResultScreenState extends State<ResultScreen> {
             children: [
               const StepProgress(step: 5),
               const SizedBox(height: 18),
-              Row(
+              Text('Ringkasan Skrining', style: TextStyle(
+                fontSize: 20, fontWeight: FontWeight.w700, letterSpacing: -.3, color: AppTheme.text)),
+              const SizedBox(height: 10),
+              Wrap(spacing: 8, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Expanded(
-                    child: Text(
-                      'Ringkasan Skrining',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: -0.3,
-                        color: AppTheme.text,
-                      ),
-                    ),
-                  ),
-                  GestureDetector(
+                  if (redFlagLines.isEmpty) GestureDetector(
                     onTap: (_aiValidated || _aiValidating) ? null : _runAiValidation,
                     child: Container(
                       padding: const EdgeInsets.symmetric(
@@ -1950,8 +1979,8 @@ class _ResultScreenState extends State<ResultScreen> {
                           const SizedBox(width: 4),
                           Text(
                             _aiValidated
-                                ? 'Validated by AI'
-                                : (_aiValidating ? 'Validating...' : 'Ask AI'),
+                                ? 'AI selesai'
+                                : (_aiValidating ? 'Memuat…' : 'Tanya AI'),
                             style: TextStyle(
                               color: _aiValidated
                                   ? AppTheme.success
@@ -1964,8 +1993,7 @@ class _ResultScreenState extends State<ResultScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  Container(
+                  if (top != null) Container(
                     padding: const EdgeInsets.symmetric(
                         horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
@@ -1984,11 +2012,20 @@ class _ResultScreenState extends State<ResultScreen> {
                   ),
                 ],
               ),
+              if (redFlagLines.isEmpty && !_aiValidated)
+                Padding(padding: const EdgeInsets.only(top: 8),
+                  child: Text('Tanya AI mengirim gejala, jawaban kuesioner, dan hasil skrining secara online.',
+                    style: TextStyle(fontSize: 12, height: 1.4, color: AppTheme.muted))),
               const SizedBox(height: 14),
 
-              // Hero card (clean 1px hairline border + TapScale + Hero transition)
-              Builder(builder: (context) {
-                final topTypeId = switch (top?.type) {
+              if (top == null && redFlagLines.isEmpty)
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.checklist_rounded),
+                  onPressed: () => Navigator.maybePop(context),
+                  label: const Text('Tambahkan rincian gejala'),
+                ),
+              if (top != null) Builder(builder: (context) {
+                final topTypeId = switch (top.type) {
                   'kontak' => 'kontak',
                   'makanan' => 'makanan',
                   'debu' => 'debu',
@@ -2031,7 +2068,7 @@ class _ResultScreenState extends State<ResultScreen> {
                                         borderRadius: BorderRadius.circular(99),
                                       ),
                                       child: Text(
-                                        'Kemungkinan Tertinggi',
+                                        'Skor kecocokan tertinggi',
                                         style: TextStyle(
                                           color: AppTheme.accent,
                                           fontSize: 11,
@@ -2040,7 +2077,7 @@ class _ResultScreenState extends State<ResultScreen> {
                                       ),
                                     ),
                                     const SizedBox(height: 10),
-                                    if (top != null) ...[
+                                    ...[
                                       Hero(
                                         tag: 'allergy_$topTypeId',
                                         child: Material(
@@ -2078,7 +2115,7 @@ class _ResultScreenState extends State<ResultScreen> {
                               ),
                             ],
                           ),
-                          if (top != null) ...[
+                          ...[
                             const SizedBox(height: 10),
                             ClipRRect(
                               borderRadius: BorderRadius.circular(99),
@@ -2108,7 +2145,7 @@ class _ResultScreenState extends State<ResultScreen> {
                               ),
                             ],
                             const SizedBox(height: 10),
-                            Row(
+                            if (topTypeId.isNotEmpty) Row(
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
                                 Text(
@@ -2151,14 +2188,14 @@ class _ResultScreenState extends State<ResultScreen> {
                           Icon(Icons.verified_rounded,
                               size: 16, color: AppTheme.success),
                           const SizedBox(width: 6),
-                          Text(
-                            'Ringkasan & Validasi AI',
+                          Flexible(child: Text(
+                            'Ringkasan AI',
                             style: TextStyle(
                               color: AppTheme.success,
                               fontSize: 12.5,
                               fontWeight: FontWeight.w700,
                             ),
-                          ),
+                          )),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -2197,7 +2234,7 @@ class _ResultScreenState extends State<ResultScreen> {
                       border: Border.all(
                           color: AppTheme.surface2.withOpacity(.9)),
                     ),
-                    child: ListTile(
+                    child: Material(color: Colors.transparent, child: ListTile(
                       onTap: () => _showOtherDetail(r, rank),
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 14, vertical: 4),
@@ -2264,7 +2301,7 @@ class _ResultScreenState extends State<ResultScreen> {
                               color: AppTheme.muted, size: 18),
                         ],
                       ),
-                    ),
+                    )),
                   );
                 }),
               ],
@@ -2287,14 +2324,14 @@ class _ResultScreenState extends State<ResultScreen> {
                         Icon(Icons.emergency_outlined,
                             color: AppTheme.danger, size: 18),
                         SizedBox(width: 8),
-                        Text(
+                        Flexible(child: Text(
                           'Peringatan Darurat (IGD)',
                           style: TextStyle(
                             color: AppTheme.danger,
                             fontWeight: FontWeight.w700,
                             fontSize: 13.5,
                           ),
-                        ),
+                        )),
                       ]),
                       const SizedBox(height: 8),
                       ...redFlagLines.map((line) => Padding(
@@ -2315,7 +2352,7 @@ class _ResultScreenState extends State<ResultScreen> {
 
               // Saran Penanganan
               const SizedBox(height: 12),
-              Container(
+              if (normalAdviceLines.isNotEmpty) Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: AppTheme.surface,
@@ -2329,14 +2366,14 @@ class _ResultScreenState extends State<ResultScreen> {
                       Icon(Icons.lightbulb_outline,
                           color: AppTheme.accent, size: 18),
                       SizedBox(width: 8),
-                      Text(
+                      Flexible(child: Text(
                         'Saran Penanganan',
                         style: TextStyle(
                           color: AppTheme.text,
                           fontWeight: FontWeight.w700,
                           fontSize: 14,
                         ),
-                      ),
+                      )),
                     ]),
                     const SizedBox(height: 10),
                     ...normalAdviceLines.map((line) => Padding(
@@ -2362,41 +2399,11 @@ class _ResultScreenState extends State<ResultScreen> {
               Row(children: [
                 Expanded(
                   child: OutlinedButton.icon(
-                    onPressed: _saved
-                        ? null
-                        : () async {
-                            HapticFeedback.mediumImpact();
-                            await LocalDb.saveResult(
-                              symptoms: widget.symptoms,
-                              triggers: widget.triggers,
-                              topType: top?.label ?? '-',
-                              topProb: top?.probability ?? 0,
-                              fullJson: {
-                                'results': result.results
-                                    .map((r) => {
-                                          'type': r.label,
-                                          'probability': r.probability,
-                                          'reason': r.reason,
-                                        })
-                                    .toList(),
-                                'advice': result.advice,
-                                'severity': result.severity,
-                              },
-                            );
-                            if (mounted) {
-                              setState(() => _saved = true);
-                              showAlergiQPopup(
-                                context,
-                                title: 'Tersimpan ke Riwayat',
-                                message:
-                                    'Hasil skrining kamu berhasil disimpan ke tab Riwayat.',
-                              );
-                            }
-                          },
+                    onPressed: _saved || _saving ? null : _save,
                     icon: Icon(
                         _saved ? Icons.check_circle_outline : Icons.download_outlined,
                         size: 18),
-                    label: Text(_saved ? 'Tersimpan ✓' : 'Simpan Hasil'),
+                    label: Text(_saved ? 'Tersimpan ✓' : _saving ? 'Menyimpan…' : 'Simpan Hasil'),
                   ),
                 ),
                 const SizedBox(width: 12),
@@ -2546,7 +2553,7 @@ class _AnimatedThemeToggleState extends State<_AnimatedThemeToggle>
         child: Icon(
           widget.isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
           key: ValueKey(widget.isDark),
-          size: 22,
+          size: 19,
           color: AppTheme.accent,
         ),
       ),

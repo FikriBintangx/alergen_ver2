@@ -62,7 +62,7 @@ Future<void> showAdaptiveInfo(
           children: [
             if (header != null) ...[
               header,
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: 12),
             ],
             Text(title, textAlign: TextAlign.center),
           ],
@@ -145,7 +145,7 @@ Future<T?> showAppSheet<T>(
     clipBehavior: Clip.antiAlias,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
-        top: Radius.circular(AppRadius.sheet),
+        top: Radius.circular(28),
       ),
     ),
     builder: builder,

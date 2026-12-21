@@ -1621,6 +1621,10 @@
 
       <!-- TABLE VIEW -->
       <section id="tableView" class="table-card hidden">
+        <div id="legacyDraft" hidden style="padding:12px 18px;color:var(--muted);font-size:13px">
+          Ada draf lama di browser ini. Tabel menampilkan data dari server.
+          <button type="button" class="btn" onclick="exportLegacyDraft()">Unduh draf JSON</button>
+        </div>
         <div class="table-toolbar">
           <div class="search-wrap">
             <svg class="ico ico-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
@@ -2205,7 +2209,6 @@
         allSheets[KEY_BANK_TAB] = keptBank;
         if (meta.counts) meta.counts[KEY_BANK_TAB] = keptBank.rows.length;
       }
-      applyLocalOverridesToSheets();
       liveMode = true;
       return payload;
     }
@@ -2391,10 +2394,7 @@
               </div>
               <button class="btn" onclick="copyOneChatLog(${idx})">Copy</button>
             </div>
-            <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">Prompt:</div>
-            <pre style="margin:0 0 8px 0;padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--border);font-size:12px;white-space:pre-wrap;word-break:break-word;">${escapeHtml(l.prompt)}</pre>
-            <div style="font-size:12px;color:var(--muted);margin-bottom:4px;">${l.status === 'OK' ? 'Reply:' : 'Error:'}</div>
-            <pre style="margin:0;padding:8px 10px;border-radius:8px;background:var(--bg);border:1px solid var(--border);font-size:12px;white-space:pre-wrap;word-break:break-word;">${escapeHtml(l.status === 'OK' ? l.reply : l.error)}</pre>
+            ${l.error ? `<div style="font-size:12px;color:var(--muted);margin-top:4px;">${escapeHtml(l.error)}</div>` : ''}
           </div>
         `).join('');
       } catch (err) {
@@ -2417,6 +2417,7 @@
     }
 
     let faqItems = [];
+    let faqRevision = null;
 
     async function showFaqEditor() {
       toggleSidebar(false);
@@ -2434,9 +2435,13 @@
       try {
         const resp = await fetch('/api/faq?_cb=' + Date.now(), { cache: 'no-store' });
         const data = await resp.json();
-        faqItems = Array.isArray(data.items) ? data.items : [];
+        if (activeTab !== 'faq_editor') return;
+        if (!resp.ok || !data.ok || !Array.isArray(data.items)) throw new Error();
+        faqItems = data.items;
+        faqRevision = data.revision;
       } catch (_) {
-        faqItems = [];
+        if (activeTab === 'faq_editor') box.textContent = 'FAQ gagal dimuat. Buka ulang menu FAQ untuk mencoba lagi.';
+        return;
       }
       renderFaqWorkspace();
     }
@@ -2471,7 +2476,7 @@
               <span style="font-size:12.5px;color:var(--muted);">Atur tombol FAQ yang muncul di bawah sapaan AI.</span>
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
                 <button class="btn" onclick="addFaqItem()">+ Tambah FAQ</button>
-                <button class="btn primary" id="btnSaveFaq" onclick="saveFaqItems()">Simpan & Sync Live</button>
+                <button class="btn primary" id="btnSaveFaq" onclick="saveFaqItems()">Simpan FAQ</button>
               </div>
             </div>
             ${editorRows || '<div style="padding:24px;text-align:center;color:var(--muted);border:1px dashed var(--border);border-radius:12px;">Belum ada FAQ. Klik "+ Tambah FAQ" untuk mulai.</div>'}
@@ -2543,22 +2548,31 @@
     }
 
     async function saveFaqItems() {
+      const snapshot = JSON.stringify(faqItems);
+      const revision = faqRevision;
       const btn = document.getElementById('btnSaveFaq');
       if (btn) { btn.disabled = true; btn.textContent = 'Menyimpan...'; }
       try {
         const resp = await adminFetch('/api/faq', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ items: faqItems }),
+          body: JSON.stringify({ items: faqItems, revision }),
         });
         const data = await readJsonSafe(resp);
         const ok = Boolean(resp.ok && data && data.ok);
+        if (ok && activeTab === 'faq_editor' && revision === faqRevision) {
+          faqRevision = data.revision;
+          if (snapshot === JSON.stringify(faqItems) && Array.isArray(data.items)) {
+            faqItems = data.items;
+            renderFaqWorkspace();
+          }
+        }
         const msg = (data && data.message) || (ok ? 'FAQ tersimpan!' : `Gagal menyimpan FAQ (HTTP ${resp.status})`);
         showToast(msg, !ok);
       } catch (err) {
         showToast('Error: ' + (err.message || err), true);
       } finally {
-        if (btn) { btn.disabled = false; btn.textContent = 'Simpan & Sync Live'; }
+        if (btn) { btn.disabled = false; btn.textContent = 'Simpan FAQ'; }
       }
     }
 
@@ -2913,6 +2927,8 @@
     }
 
     function renderTable() {
+      document.getElementById('legacyDraft').hidden = localServerMode ||
+        !Array.isArray(loadLocalOverrides()[activeTab]);
       renderGlobalAiToggle();
       updateBulkDeleteBar();
       const q = document.getElementById('searchInput').value.trim().toLowerCase();
@@ -3047,7 +3063,12 @@
       }
     }
 
+    let datasetEdit = null;
     function openModal(idx) {
+      datasetEdit = activeTab === KEY_BANK_TAB ? null : {
+        tabId: activeTab, headers: currentData.headers.slice(),
+        previous: idx === -1 ? null : currentData.rows[idx].slice(),
+      };
       editingIdx = idx;
       document.getElementById('modalTitle').textContent = idx === -1 ? `Tambah Data — ${activeTab}` : `Edit Baris #${idx + 2}`;
       const row = idx === -1 ? currentData.headers.map(() => '') : currentData.rows[idx];
@@ -3120,30 +3141,15 @@
     }
 
     const LOCAL_OVERRIDES_KEY = 'alergiq_local_overrides';
-    const GAS_WEBHOOK_KEY = 'alergiq_gas_webhook';
-
-    // Non-key tabs only: the server answers ok + synced_to_sheets:false (local-only, unchanged behaviour).
-    async function syncWriteToGoogleSheets(tabId, headers, rows) {
-      let webhookUrl = '';
-      try { webhookUrl = localStorage.getItem(GAS_WEBHOOK_KEY) || ''; } catch (_) {}
-      try {
-        const resp = await adminFetch('/api/sheets-write', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tabId, headers, rows, webhook_url: webhookUrl }),
-        });
-        const data = await readJsonSafe(resp);
-        if (resp.ok && data && data.ok && data.synced_to_sheets) {
-          const ov = loadLocalOverrides();
-          if (ov[tabId]) {
-            delete ov[tabId];
-            saveLocalOverrides(ov);
-          }
-          logActivity('sync', `Tersimpan ke server (${tabId})`, `${rows.length} baris`);
-          return true;
-        }
-      } catch (_) {}
-      return false;
+    function exportLegacyDraft() {
+      const rows = loadLocalOverrides()[activeTab];
+      if (!Array.isArray(rows) || activeTab === KEY_BANK_TAB) return;
+      const file = new Blob([JSON.stringify({ tabId: activeTab, rows }, null, 2)], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = 'draf-' + activeTab + '.json';
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     }
 
     // The key bank must never touch localStorage (raw keys / key rows live only on the server).
@@ -3155,12 +3161,6 @@
       } catch (_) {
         return {};
       }
-    }
-
-    function saveLocalOverrides(map) {
-      const safe = Object.assign({}, map);
-      delete safe[KEY_BANK_TAB];
-      try { localStorage.setItem(LOCAL_OVERRIDES_KEY, JSON.stringify(safe)); } catch (_) {}
     }
 
     // One-time cleanup of key rows persisted by older builds.
@@ -3177,16 +3177,6 @@
         }
       } catch (_) {}
     })();
-
-    function applyLocalOverridesToSheets() {
-      const ov = loadLocalOverrides();
-      for (const [tabId, rows] of Object.entries(ov)) {
-        if (allSheets[tabId] && Array.isArray(rows)) {
-          allSheets[tabId].rows = rows;
-          if (meta && meta.counts) meta.counts[tabId] = rows.length;
-        }
-      }
-    }
 
     async function saveKeyBankRow() {
       const btn = document.getElementById('saveBtn');
@@ -3231,34 +3221,26 @@
       const btn = document.getElementById('saveBtn');
       btn.disabled = true;
       btn.textContent = 'Menyimpan...';
-      const row = currentData.headers.map((_, i) => document.getElementById(`f_${i}`).value);
-
-      if (!localServerMode) {
-        const rows = [...(currentData.rows || [])];
-        const isNew = editingIdx === -1;
-        if (isNew) {
-          rows.push(row);
-        } else {
-          rows[editingIdx] = row;
-        }
-        currentData.rows = rows;
-        if (allSheets[activeTab]) allSheets[activeTab].rows = rows;
-        if (meta && meta.counts) meta.counts[activeTab] = rows.length;
-        const ov = loadLocalOverrides();
-        ov[activeTab] = rows;
-        saveLocalOverrides(ov);
-        updateKpis();
-        renderTabs();
-        renderTable();
-        logActivity('data', isNew ? `Tambah data di ${activeTab}` : `Edit data di ${activeTab}`, `ID: ${row[0] || '-'}`);
-        closeModal();
-        const synced = await syncWriteToGoogleSheets(activeTab, currentData.headers, rows);
-        showToast(synced ? 'Tersimpan ke Google Sheets!' : 'Tersimpan di backoffice!');
-        btn.disabled = false;
-        syncSaveBtnLabel();
-        return;
-      }
+      const edit = datasetEdit;
       try {
+        if (!edit || edit.tabId !== activeTab) throw new Error('Buka ulang baris yang akan diedit.');
+        const row = edit.headers.map((_, i) => document.getElementById(`f_${i}`).value);
+        if (!localServerMode) {
+          const resp = await adminFetch('/api/sheets-write', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...edit, row }),
+          });
+          const result = await readJsonSafe(resp);
+          if (!resp.ok || !result?.ok || !result.synced_to_sheets) {
+            throw new Error(result?.message || 'Perubahan belum tersimpan ke Google Sheets.');
+          }
+          if (datasetEdit === edit) closeModal();
+          logActivity('data', `Tersimpan ke Sheets (${edit.tabId})`, `ID: ${row[0]}`);
+          await syncSheets(false);
+          showToast('Tersimpan ke Google Sheets.');
+          return;
+        }
         const url = editingIdx === -1
           ? `/api/sheets/${encodeURIComponent(activeTab)}/row`
           : `/api/sheets/${encodeURIComponent(activeTab)}/row/${editingIdx}`;

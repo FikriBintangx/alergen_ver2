@@ -296,7 +296,7 @@ abstract final class NativeConfirmDialog {
         final theme = Theme.of(dialogContext);
         final isDark = theme.brightness == Brightness.dark;
         final surfaceColor =
-            isDark ? const Color(0xFF14171F) : const Color(0xFFFFFFFF);
+            isDark ? const Color(0xFF1F1F1F) : const Color(0xFFFFFFFF);
         final hairlineColor = isDark
             ? Colors.white.withValues(alpha: 0.10)
             : const Color(0xFFE5E7EB);
@@ -368,7 +368,9 @@ abstract final class NativeConfirmDialog {
               },
               style: FilledButton.styleFrom(
                 backgroundColor: confirmColor,
-                foregroundColor: Colors.white,
+                foregroundColor: isDestructive
+                    ? Colors.white
+                    : theme.colorScheme.onPrimary,
                 elevation: 0,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 10),

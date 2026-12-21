@@ -5,7 +5,7 @@ const { DEFAULTS, getActiveConfigs } = require('./_keys');
 const { requireAdmin } = require('./_auth');
 
 const REPO = 'FikriBintangx/alergen_ver2';
-const LOGS_PATH = 'backoffice/public/chat_logs.json';
+const LOGS_PATH = 'backoffice/data/chat_events.json';
 
 // Per-attempt timeout so one slow/overloaded model cannot stall the whole request.
 const ATTEMPT_TIMEOUT_MS = Number(process.env.AI_ATTEMPT_TIMEOUT_MS || 20000);
@@ -78,6 +78,7 @@ async function readLogsFromGitHub() {
       }
     } catch (_) {}
   }
+  if (!ghToken) return { logs: [...memoryLogs], sha: undefined };
   try {
     const rawResp = await fetch(
       `https://raw.githubusercontent.com/${REPO}/main/${LOGS_PATH}?_cb=${Date.now()}`,
@@ -101,7 +102,8 @@ async function appendChatLog(entry) {
   try {
     const apiUrl = `https://api.github.com/repos/${REPO}/contents/${LOGS_PATH}`;
     const { logs, sha } = await readLogsFromGitHub();
-    const updated = [entry, ...logs].slice(0, 100);
+    // The read fallback may already include the just-added event.
+    const updated = [entry, ...logs.filter((item) => item !== entry)].slice(0, 100);
     await fetch(apiUrl, {
       method: 'PUT',
       headers: {
@@ -161,7 +163,6 @@ module.exports = async function handler(req, res) {
       provider: '-',
       model: '-',
       latencyMs: Date.now() - startedAt,
-      prompt: userPrompt.slice(0, 200),
       error: 'Tidak ada API key Active',
     });
     return;
@@ -202,7 +203,7 @@ module.exports = async function handler(req, res) {
             requestDeadline
           );
           } catch (err) {
-            errors.push(`${cfg.provider}/${m}: ${err.name === 'AbortError' ? 'timeout' : String(err.message || err)}`);
+            errors.push(`${cfg.provider}/${m}: ${err.name === 'AbortError' ? 'timeout' : 'gagal terhubung'}`);
             continue;
           }
           if (!resp.ok) {
@@ -219,8 +220,6 @@ module.exports = async function handler(req, res) {
               provider: cfg.provider,
               model: m,
               latencyMs: Date.now() - startedAt,
-              prompt: userPrompt.slice(0, 200),
-              reply: text.trim().slice(0, 200),
             });
             return;
           }
@@ -254,8 +253,6 @@ module.exports = async function handler(req, res) {
             provider: cfg.provider,
             model: cfg.model,
             latencyMs: Date.now() - startedAt,
-            prompt: userPrompt.slice(0, 200),
-            reply: text.trim().slice(0, 200),
           });
           return;
         }
@@ -288,14 +285,12 @@ module.exports = async function handler(req, res) {
             provider: cfg.provider,
             model: cfg.model,
             latencyMs: Date.now() - startedAt,
-            prompt: userPrompt.slice(0, 200),
-            reply: text.trim().slice(0, 200),
           });
           return;
         }
       }
     } catch (err) {
-      errors.push(`${cfg.provider}/${cfg.model}: ${String(err.message || err)}`);
+      errors.push(`${cfg.provider}/${cfg.model}: gagal terhubung`);
     }
   }
 
@@ -306,7 +301,6 @@ module.exports = async function handler(req, res) {
     provider: configs.map((c) => c.provider).join(','),
     model: configs.map((c) => c.model).join(','),
     latencyMs: Date.now() - startedAt,
-    prompt: userPrompt.slice(0, 200),
     error: errors.join(' | ') || 'Semua provider Active gagal merespons',
   });
 };

@@ -1,6 +1,9 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
+
+import 'chat_store.dart';
 
 /// SQLite lokal — auth user/session, riwayat hasil identifikasi & scan label.
 class LocalDb {
@@ -54,7 +57,7 @@ class LocalDb {
     final dir = await getDatabasesPath();
     return openDatabase(
       p.join(dir, 'alergiq.db'),
-      version: 3,
+      version: 4,
       onCreate: (db, v) async {
         await db.execute('''
           CREATE TABLE results (
@@ -78,6 +81,7 @@ class LocalDb {
         ''');
         await _createAuthTables(db);
         await _createV3Tables(db);
+        await ChatStore.migrate(db);
       },
       onUpgrade: (db, oldVersion, newVersion) async {
         if (oldVersion < 2) {
@@ -86,6 +90,7 @@ class LocalDb {
         if (oldVersion < 3) {
           await _createV3Tables(db);
         }
+        if (oldVersion < 4) await ChatStore.migrate(db);
       },
     );
   }
@@ -239,12 +244,30 @@ class LocalDb {
     });
   }
 
+  static final summaryChanged = ValueNotifier<({int id, String text})?>(null);
+
+  static Future<void> updateResultSummary(int id, String text) async {
+    final db = await instance;
+    final changed = await db.transaction((txn) async {
+      final rows = await txn.query('results', columns: ['full_json'],
+          where: 'id = ?', whereArgs: [id]);
+      if (rows.isEmpty) return false; // Deleted while AI was working.
+      final full = jsonDecode(rows.single['full_json'] as String) as Map<String, dynamic>;
+      full['ai_summary'] = text;
+      await txn.update('results', {'full_json': jsonEncode(full)},
+          where: 'id = ?', whereArgs: [id]);
+      return true;
+    });
+    if (changed) summaryChanged.value = (id: id, text: text);
+  }
+
   static Future<List<Map<String, dynamic>>> listResults() async {
     final db = await instance;
     return db.query('results', orderBy: 'id DESC', limit: 200);
   }
 
   static Future<void> deleteResult(int id) async {
+    if (summaryChanged.value?.id == id) summaryChanged.value = null;
     final db = await instance;
     await db.delete('results', where: 'id = ?', whereArgs: [id]);
   }
@@ -296,26 +319,5 @@ class LocalDb {
     );
   }
 
-  // ── chat_messages ──
-  static Future<List<Map<String, dynamic>>> listChatMessages(
-      {int limit = 100}) async {
-    final db = await instance;
-    final rows =
-        await db.query('chat_messages', orderBy: 'id DESC', limit: limit);
-    return rows.reversed.toList();
-  }
-
-  static Future<void> saveChatMessage(String role, String text) async {
-    final db = await instance;
-    await db.insert('chat_messages', {
-      'role': role,
-      'text': text,
-      'created_at': DateTime.now().toIso8601String(),
-    });
-  }
-
-  static Future<void> clearChatMessages() async {
-    final db = await instance;
-    await db.delete('chat_messages');
-  }
+  static final chats = ChatStore(() => instance);
 }

@@ -16,12 +16,11 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ ok: false, message: 'Body JSON tidak valid.' });
   }
   const tabId = String(body.tabId || '').trim();
-  const rows = Array.isArray(body.rows) ? body.rows : null;
-  if (!tabId || !rows) return res.status(400).json({ ok: false, message: 'tabId dan rows wajib diisi.' });
-
   if (tabId !== '8_API_Keys') {
-    return res.status(200).json({ ok: true, synced_to_sheets: false, message: 'Tersimpan lokal di browser.' });
+    return require('./_sheet_row').writeDatasetRow(body, res);
   }
+  const rows = Array.isArray(body.rows) ? body.rows : null;
+  if (!rows) return res.status(400).json({ ok: false, message: 'rows wajib diisi.' });
 
   try {
     const current = await readKeyBank();

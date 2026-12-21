@@ -48,6 +48,8 @@ class RagService {
         ? 'Konteks tambahan: $context\n\nPertanyaan: $question'
         : question;
 
+    final recent = history == null ? const <Map<String, String>>[] :
+        history.skip(history.length > 6 ? history.length - 6 : 0).toList();
     // 1. Primary: Unified AlergiQ Web API (/api/chat)
     try {
       final resp = await http
@@ -56,10 +58,10 @@ class RagService {
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({
               'message': userPrompt,
-              'history': history ?? const [],
+              'history': recent,
             }),
           )
-          .timeout(const Duration(seconds: 25));
+          .timeout(const Duration(seconds: 60));
       if (resp.statusCode == 200) {
         final data = jsonDecode(utf8.decode(resp.bodyBytes));
         if (data is Map) {
@@ -84,7 +86,7 @@ class RagService {
               answer: cleaned,
               sources: sources,
               offline: false,
-              engine: apiEngine == 'ai' ? 'ai' : 'dataset',
+              engine: apiEngine == 'dataset' ? 'web_dataset' : apiEngine,
             );
           }
         }
@@ -102,9 +104,14 @@ class RagService {
           'ATURAN FORMAT MUTLAK: DILARANG menggunakan simbol Markdown apa pun seperti **, *, #, ---, atau backtick. Gunakan teks polos yang rapi dengan poin bulat (•) bila perlu.\n\n'
           'Referensi Dataset AlergiQ:\n${kb.answer}';
 
+      final previous = recent.map((m) {
+        final role = m['role'] == 'user' ? 'Pengguna' : 'AlergiQ';
+        return '$role: ${m['content']}';
+      }).join('\n');
       final reply = await BackofficeAi.complete(
         system: systemPrompt,
-        prompt: userPrompt,
+        prompt: previous.isEmpty ? userPrompt :
+            'Riwayat percakapan terakhir:\n$previous\n\nPertanyaan terbaru: $userPrompt',
         timeout: const Duration(seconds: 50),
       );
       if (reply != null) {
@@ -159,7 +166,7 @@ class RagAnswer {
   final String answer;
   final List<Map<String, dynamic>> sources;
   final bool offline;
-  final String engine; // 'ai' | 'dataset'
+  final String engine;
   RagAnswer({
     required this.answer,
     required this.sources,
@@ -187,6 +194,7 @@ class _KbEntry {
 /// Mesin Q&A offline berbasis knowledge base lokal (`assets/data/allergens.json`).
 class OfflineRagEngine {
   static List<_KbEntry>? _index;
+  static AllergenData? _indexedData;
 
   static const _stopWords = {
     'apa', 'itu', 'yang', 'dan', 'atau', 'cara', 'untuk', 'dengan', 'bisa',
@@ -197,8 +205,8 @@ class OfflineRagEngine {
   };
 
   static Future<List<_KbEntry>> _ensureIndex() async {
-    if (_index != null) return _index!;
     final data = await AllergenData.load();
+    if (_index != null && identical(_indexedData, data)) return _index!;
     final entries = <_KbEntry>[];
 
     // 1. Red Flags Darurat
@@ -307,6 +315,7 @@ class OfflineRagEngine {
       ));
     }
 
+    _indexedData = data;
     _index = entries;
     return entries;
   }
